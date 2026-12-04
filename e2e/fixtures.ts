@@ -1,15 +1,19 @@
-import { test as base, chromium, type BrowserContext } from '@playwright/test';
+import { test as base, type BrowserContext } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { extensionIdOf, launchWithExtension, seededProfileDir } from './profile.ts';
 
-const EXTENSION_PATH = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
 const DEMO_PAGE_PATH = fileURLToPath(new URL('../demo/page.html', import.meta.url));
 
-export const test = base.extend<{ context: BrowserContext; extensionId: string; demoUrl: string }>({
-  context: async ({}, use) => {
+export const test = base.extend<{ freshProfile: boolean; context: BrowserContext; extensionId: string; demoUrl: string }>({
+  // Most tests start from a copy of the profile global-setup.ts seeded once;
+  // `test.use({ freshProfile: true })` starts from nothing instead, to cover
+  // a real first install (the dictionary seeding itself).
+  freshProfile: [false, { option: true }],
+  context: async ({ freshProfile }, use) => {
     // An explicit, unique temp directory per test - not '' (empty string).
     // With '', a test that added a mini-SRS card was once observed seeing an
     // unrelated, older card surface first on the review page instead of its
@@ -19,25 +23,17 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string; 
     // afterward) reproducibly fixed it; use this instead of relying on
     // launchPersistentContext('')'s own temp-profile behavior.
     const userDataDir = await mkdtemp(join(tmpdir(), 'kanjiflow-e2e-'));
-    const context = await chromium.launchPersistentContext(userDataDir, {
-      headless: false, // MV3 extensions don't reliably load in headless Chromium
-      executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
-      args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`, '--headless=new'],
-    });
+    if (!freshProfile) await cp(seededProfileDir(), userDataDir, { recursive: true });
+    const context = await launchWithExtension(userDataDir);
     await use(context);
     await context.close();
     await rm(userDataDir, { recursive: true, force: true });
   },
   extensionId: async ({ context }, use) => {
-    // The background service worker's URL is chrome-extension://<id>/background.js -
-    // waiting for it is also how we know the extension finished registering.
-    let [background] = context.serviceWorkers();
-    if (!background) background = await context.waitForEvent('serviceworker');
-    const extensionId = new URL(background.url()).hostname;
-    await use(extensionId);
+    await use(await extensionIdOf(context));
   },
-  // The content script only matches *://*/* (http/https), not file:// - a
-  // real page served over HTTP, same as demo/record.mjs uses for the README
+  // The content script also matches file:// pages, but only once the user
+  // allows file access for the extension - a real page served over HTTP, same as demo/record.mjs uses for the README
   // GIF, is what lets these tests exercise the actual Shift+hover pipeline.
   demoUrl: async ({}, use) => {
     const html = await readFile(DEMO_PAGE_PATH);

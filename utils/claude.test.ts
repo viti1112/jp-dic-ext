@@ -129,7 +129,7 @@ describe('generateExampleSentences', () => {
     expect(url).toBe('https://api.anthropic.com/v1/messages');
     expect((init.headers as Record<string, string>)['x-api-key']).toBe('sk-test');
     const body = JSON.parse(init.body as string);
-    expect(body.model).toBe('claude-haiku-4-5-20251001');
+    expect(body.model).toBe('claude-haiku-5-5');
     expect(body.messages[0].content).toContain('読む');
   });
 });

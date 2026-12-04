@@ -64,7 +64,7 @@ export async function showWordList(isCurrent: () => boolean, onCountChange: (cou
           <li class="word-row" data-id="${card.id}">
             ${wordMainHtml(card, groupChipsHtml(card, groups))}
             ${addToGroupSelectHtml(card, groups)}
-            <button type="button" class="speak-btn" data-speak title="Listen">\u{1F50A}</button>
+            <button type="button" class="speak-btn" data-speak title="Listen" aria-label="Listen">\u{1F50A}</button>
             <button type="button" class="delete-btn" data-action="delete">Delete</button>
           </li>`,
           )

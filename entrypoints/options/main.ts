@@ -3,6 +3,7 @@ import { getClaudeApiKey, setClaudeApiKey } from '@/utils/claude-settings.ts';
 import type { ActivationMode, ReviewBackend } from '@/utils/settings.ts';
 import { requestDictionaryCount } from '@/utils/messaging.ts';
 import { getSettings, updateSettings } from '@/utils/settings.ts';
+import { BACKUP_SECTION_HTML, initBackupSection } from './backup-section.ts';
 
 const ACTIVATION_LABELS: Record<ActivationMode, string> = {
   shift: 'Shift',
@@ -57,6 +58,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <p class="section-help">Optional. Stored only on this device (chrome.storage.local, never synced to your other devices) and used only for requests to api.anthropic.com from the “Example” button on a word card.</p>
       <p class="save-hint" id="claude-key-hint"></p>
     </section>
+
+    ${BACKUP_SECTION_HTML}
 
     <section class="section">
       <h2 class="section-label">Dictionary</h2>
@@ -157,4 +160,5 @@ requestDictionaryCount()
     dictCount.textContent = 'unavailable';
   });
 
+initBackupSection();
 void init();

@@ -4,20 +4,14 @@ import { showDueReview } from './due-view.ts';
 import { showGroup, showGroups } from './groups-view.ts';
 import { showPractice } from './practice-view.ts';
 import { clearQuizKeys } from './quiz-card.ts';
+import { parseRoute, tabFor } from './route.ts';
 import { showWordList } from './words-view.ts';
-
-type Route =
-  | { name: 'due' }
-  | { name: 'words' }
-  | { name: 'groups' }
-  | { name: 'group'; groupId: number }
-  | { name: 'practice'; groupId: number | null };
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <div class="page">
     <div class="brand"><span class="brand-icon">字</span>KanjiFlow</div>
-    <nav class="tabs">
+    <nav class="tabs" aria-label="Sections">
       <a href="#" data-route="due">Review</a>
       <a href="#words" data-route="words">My words <span class="tab-count" id="words-count"></span></a>
       <a href="#groups" data-route="groups">Groups</a>
@@ -32,22 +26,6 @@ function setWordsCount(count: number): void {
   wordsCount.textContent = count > 0 ? String(count) : '';
 }
 
-/** Parses the hash: '', #words, #groups, #group/ID, #practice or #practice/ID. */
-function currentRoute(): Route {
-  const [name, id] = location.hash.replace('#', '').split('/');
-  const groupId = Number(id);
-  const hasGroupId = Number.isInteger(groupId) && groupId > 0;
-  if (name === 'words' || name === 'groups') return { name };
-  if (name === 'group' && hasGroupId) return { name, groupId };
-  if (name === 'practice') return { name, groupId: hasGroupId ? groupId : null };
-  return { name: 'due' };
-}
-
-/** The tab to highlight: a single group lives under Groups. */
-function tabFor(route: Route): string {
-  return route.name === 'group' ? 'groups' : route.name;
-}
-
 function refreshWordsCount(): void {
   void requestAllSrsCards().then((cards) => setWordsCount(cards?.length ?? 0));
 }
@@ -57,11 +35,14 @@ function refreshWordsCount(): void {
 let navigation = 0;
 
 function show(): void {
-  const route = currentRoute();
+  const route = parseRoute(location.hash);
   const token = ++navigation;
   const isCurrent = () => token === navigation;
   for (const tab of document.querySelectorAll<HTMLAnchorElement>('.tabs a')) {
-    tab.classList.toggle('active', tab.dataset.route === tabFor(route));
+    const active = tab.dataset.route === tabFor(route);
+    tab.classList.toggle('active', active);
+    if (active) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
   }
   clearQuizKeys();
   document.querySelector<HTMLDivElement>('#content')!.innerHTML = '';

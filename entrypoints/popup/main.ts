@@ -84,6 +84,7 @@ function renderAnkiLog(entries: { term: string; addedAt: number }[]) {
     ...entries.map((entry) => {
       const li = document.createElement('li');
       const term = document.createElement('span');
+      term.lang = 'ja';
       term.textContent = entry.term;
       const when = document.createElement('span');
       when.className = 'when';

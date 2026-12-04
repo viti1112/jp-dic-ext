@@ -57,10 +57,20 @@ export async function getSettings(): Promise<ExtensionSettings> {
   return sanitize(stored[STORAGE_KEY] as Partial<ExtensionSettings> | undefined);
 }
 
-export async function updateSettings(patch: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
-  const next = { ...(await getSettings()), ...patch };
-  await browser.storage.sync.set({ [STORAGE_KEY]: next });
-  return next;
+// Each update reads the stored settings, then writes them back with its
+// change - two overlapping updates (e.g. two quick clicks on the options
+// page) would otherwise both read the old value, and the second write would
+// undo the first. Chaining them keeps every change.
+let lastUpdate: Promise<unknown> = Promise.resolve();
+
+export function updateSettings(patch: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
+  const update = lastUpdate.catch(() => undefined).then(async () => {
+    const next = { ...(await getSettings()), ...patch };
+    await browser.storage.sync.set({ [STORAGE_KEY]: next });
+    return next;
+  });
+  lastUpdate = update;
+  return update;
 }
 
 /** Fires on every settings change, from any extension context (background, popup, content script). */

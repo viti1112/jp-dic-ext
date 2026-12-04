@@ -8,13 +8,14 @@ Everything runs locally by default: the dictionary lives in IndexedDB (no networ
 
 ## Features
 
-- **Contextual lookup** — Shift+hover (or Alt / always-on, your choice) over any Japanese text, on any page.
+- **Contextual lookup** — Shift+hover (or Alt / always-on, your choice) over any Japanese text, on any page — including text inside iframes, and local `file://` pages once you allow file access for the extension.
 - **Deinflection engine** — a from-scratch rule table covering every godan class, ichidan, suru, the irregular kuru (both 来る and くる spellings), and i-adjectives, with chaining (causative + passive + negative resolves correctly, e.g. 食べさせられない → 食べる).
 - **Longest-match segmentation** — Japanese has no spaces; this tries substrings of decreasing length from the cursor so a short accidental match never wins over a longer conjugated word that's actually there.
 - **Homograph frequency ranking** — when multiple entries share a reading (e.g. 橋/箸/端, all はし), they're ranked using JMdict's own frequency tags, and each gets its own clearly-separated card.
-- **Built-in mini-SRS, or Anki export** — click to pin a lookup, then add it to a built-in SM-2 spaced-repetition queue (the default - works right away, nothing to install). If you already use Anki, switch to it on the options page to add cards via [AnkiConnect](https://ankiweb.net/shared/info/2055492159) instead. A dedicated review page walks through due mini-SRS cards.
+- **Built-in mini-SRS, or Anki export** — click to pin a lookup, then add it to a built-in SM-2 spaced-repetition queue (the default - works right away, nothing to install). If you already use Anki, switch to it on the options page to add cards via [AnkiConnect](https://ankiweb.net/shared/info/2055492159) instead. A dedicated review page has four tabs: **Review** (due cards as multiple choice — pick the right meaning among wrong ones, and a wrong answer brings the word back later in the session), **My words** (every saved word, kept until you delete it), **Groups** (your own named groups of words — pick a group right in the popup when adding a word, open a group to remove words from it, delete them entirely, or practice just that group) and **Practice** (repeat any words as often as you like without touching the review schedule).
 - **Text-to-speech** — hear the reading via the browser's built-in Web Speech API.
-- **Example sentences (optional)** — a "Пример" button asks Claude for a couple of natural example sentences using the matched word, if you've added your own Anthropic API key in the options page.
+- **Example sentences (optional)** — an "Example" button asks Claude for a couple of natural example sentences using the matched word, if you've added your own Anthropic API key in the options page.
+- **Backup and restore** — your words and groups live only in this browser and disappear with the extension, so the options page can save them to a JSON file and restore them (merging, never overwriting) in this or another browser.
 - **Toolbar popup + options page** — the popup shows AnkiConnect connectivity / due-card count and recently-added cards at a glance; the activation key, deck name, Anki/mini-SRS mode, and Claude API key live on a dedicated options page (gear icon in the popup).
 
 ## Installation (as a regular extension)
@@ -87,7 +88,7 @@ flowchart TB
     CS -. "deinflect + longest-match<br/>(utils/deinflect/, utils/dictionary/lookup.ts)" .-> DICT
 ```
 
-The background service worker is the only context that holds the two IndexedDB connections open — the content script, popup, and review page all go through the typed message-passing layer (`utils/messaging.ts`) rather than opening their own connections, so there's a single source of truth for both the dictionary and the review queue.
+The background service worker is the only context that holds the two IndexedDB connections open — the content script, popup, and review page all go through the typed message-passing layer (`utils/messaging.ts`) rather than opening their own connections, so there's a single source of truth for both the dictionary and the review queue. Every message is validated first (`utils/message-guard.ts`): its shape and sizes are checked, and content scripts — which run inside arbitrary web pages — may only look words up, add them, list groups and ask for example sentences; reading back, editing or deleting saved words is reserved for the extension's own pages. The lookup popup's shadow root is closed, so the page it appears on can't read which words you look up.
 
 ## Tech stack
 
@@ -115,8 +116,10 @@ Other useful commands:
 ```bash
 npm run compile    # type-check
 npm run test       # run the Vitest suite (fast - uses a tiny fixture dictionary, not the real one)
+npm run test:coverage # the same, with coverage - fails below 80% (CI runs this)
 npm run build      # production build -> .output/chrome-mv3/
-npm run test:e2e   # Playwright smoke test against the built extension in a real Chromium (run npm run build first)
+npm run build:e2e  # the build the e2e tests use -> .output/chrome-mv3-e2e/ (popup shadow root open for Playwright)
+npm run test:e2e   # Playwright tests against that build in a real Chromium (run npm run build:e2e first)
 npm run demo:record # re-records the GIF above (demo/record.mjs) - see its own log output for the ffmpeg conversion step
 ```
 

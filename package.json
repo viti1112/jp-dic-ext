@@ -1,6 +1,6 @@
 {
   "name": "jp-dic-ext",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Contextual Japanese dictionary browser extension",
   "type": "module",
@@ -17,10 +17,13 @@
     "build:dictionary": "node scripts/jmdict/parse-jmdict.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "demo:record": "node demo/record.mjs"
+    "demo:record": "node demo/record.mjs",
+    "test:coverage": "vitest run --coverage",
+    "build:e2e": "wxt build --mode e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.8",
     "fast-xml-parser": "^5.12.1",
     "jsdom": "^31.0.1",
@@ -32,5 +35,10 @@
   },
   "dependencies": {
     "idb": "^8.0.4"
+  },
+  "overrides": {
+    "multimatch": {
+      "minimatch": "^11.0.10"
+    }
   }
 }

@@ -3,7 +3,7 @@ import { fetchWithTimeout, parseJsonBody } from './http.ts';
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
 // Fast and cheap - a good fit for a short, one-shot example-sentence request.
-const MODEL = 'claude-haiku-4-5-20251001';
+const MODEL = 'claude-haiku-5-5';
 const MAX_EXAMPLES = 2;
 const REQUEST_TIMEOUT_MS = 15_000;
 

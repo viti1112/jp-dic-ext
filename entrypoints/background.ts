@@ -1,11 +1,12 @@
 import { appendAnkiLog } from '@/utils/anki-log.ts';
-import { addNoteToAnki } from '@/utils/anki.ts';
+import { addNoteToAnki, unescapeAnkiHtml } from '@/utils/anki.ts';
 import { getClaudeApiKey } from '@/utils/claude-settings.ts';
 import { generateExampleSentences } from '@/utils/claude.ts';
 import { openDictionaryDB, randomEntries, seedIfEmpty } from '@/utils/dictionary/db.ts';
 import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { lookupAtCursor } from '@/utils/dictionary/lookup.ts';
 import { registerMessageHandlers } from '@/utils/messaging.ts';
+import { exportSrsData, importSrsData } from '@/utils/srs/backup.ts';
 import { runGroupOperation } from '@/utils/srs/group-operations.ts';
 import { addCardIfNew, countDueCards, deleteCard, getAllCards, getDueCards, openSrsDB, reviewCardById } from '@/utils/srs/db.ts';
 
@@ -55,7 +56,7 @@ export default defineBackground(() => {
         // popup's "+Anki" button) treats any rejection here as a reason to
         // let the user retry, which would create a duplicate note.
         try {
-          await appendAnkiLog(card.fields.Front ?? '');
+          await appendAnkiLog(unescapeAnkiHtml(card.fields.Front ?? ''));
         } catch (error) {
           console.error('Failed to append to the Anki log (note was still added successfully):', error);
         }
@@ -71,6 +72,8 @@ export default defineBackground(() => {
     srsGroups: async (operation) => runGroupOperation(await srsReady, operation),
     getRandomGlosses: async (count) =>
       (await randomEntries(await dictionaryReady, count)).map((entry) => entryDisplayFields(entry).glosses.join('; ')),
+    exportSrsData: async () => exportSrsData(await srsReady),
+    importSrsData: async (data) => importSrsData(await srsReady, data),
     generateExamples: async (headword, reading, gloss) => {
       const apiKey = await getClaudeApiKey();
       return generateExampleSentences(apiKey, headword, reading, gloss);

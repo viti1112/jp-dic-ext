@@ -57,27 +57,37 @@ function anchorBox(node: Text, index: number): Box | null {
 const SUPPORTS_CARET_RANGE_FROM_POINT = typeof document.caretRangeFromPoint === 'function';
 
 export default defineContentScript({
-  matches: ['*://*/*'],
+  // file:///* only takes effect once the user turns on "Allow access to file
+  // URLs" for the extension; allFrames covers text inside iframes (embedded
+  // articles, readers, comment widgets) too.
+  matches: ['*://*/*', 'file:///*'],
+  allFrames: true,
   async main() {
     if (!SUPPORTS_CARET_RANGE_FROM_POINT) return;
 
     let settings = await getSettings();
     // The user's word groups, offered next to "+ SRS". Kept as a cached
-    // copy (groups live in the background's database) and refreshed when
-    // this tab comes back into view - e.g. after creating a group on the
-    // review page - and when settings change.
+    // copy (groups live in the background's database). Fetched lazily, on
+    // the first lookup in this frame - with allFrames, a page can carry
+    // dozens of ad/widget iframes the user never hovers - and refreshed
+    // when the tab comes back into view (e.g. after creating a group on the
+    // review page) and when settings change.
     let groups: { id: number; name: string }[] = [];
+    let groupsRequested = false;
+    // The first fetch, which the first popup in this frame waits for so it
+    // shows the group picker straight away.
+    let firstGroupsLoad: Promise<void> | null = null;
     async function refreshGroups(): Promise<void> {
       if (settings.reviewBackend !== 'srs') return;
+      groupsRequested = true;
       try {
         groups = (await requestSrsGroups({ op: 'list' })).map(({ id, name }) => ({ id, name }));
       } catch {
         // Keep the last known list; adding a word still works without one.
       }
     }
-    void refreshGroups();
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void refreshGroups();
+      if (document.visibilityState === 'visible' && groupsRequested) void refreshGroups();
     });
     // The group picked in the popup. Kept here as well as in settings so a
     // popup redrawn right after a pick (a late lookup landing) shows it at
@@ -86,7 +96,7 @@ export default defineContentScript({
     onSettingsChanged((next) => {
       settings = next;
       selectedGroupId = next.srsGroupId;
-      void refreshGroups();
+      if (groupsRequested) void refreshGroups();
     });
 
     const popup = new LookupPopup(
@@ -134,6 +144,7 @@ export default defineContentScript({
       // throttled call runs up to THROTTLE_MS later, by which time a click
       // may already have pinned the popup.
       if (popup.isPinned()) return;
+      if (!groupsRequested) firstGroupsLoad = refreshGroups(); // runs alongside the lookup itself
 
       const range = document.caretRangeFromPoint(point.clientX, point.clientY);
       if (!range) {
@@ -164,7 +175,8 @@ export default defineContentScript({
       lastRequestKey = requestKey;
 
       const requestId = ++latestRequestId;
-      requestLookup(windowText, 0)
+      Promise.all([requestLookup(windowText, 0), firstGroupsLoad])
+        .then(([match]) => match)
         .then((match) => {
           if (requestId !== latestRequestId) return; // a newer request has since superseded this one
           currentMatch = match;

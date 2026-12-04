@@ -14,13 +14,20 @@ test('the popup opens without technical dictionary details', async ({ context, e
   await expect(page.locator('#dict-loading')).toBeHidden({ timeout: 60_000 });
 });
 
-test('the options page shows a non-zero dictionary count once seeded', async ({ context, extensionId }) => {
-  const page = await context.newPage();
-  await page.goto(`chrome-extension://${extensionId}/options.html`);
+test.describe('on a first install', () => {
+  test.use({ freshProfile: true });
 
-  // Seeding ~219k entries from scratch on a brand-new profile can take a while.
-  await expect(page.locator('#dict-count')).not.toHaveText('…', { timeout: 60_000 });
-  await expect(page.locator('#dict-count')).toHaveText(/^[\d,]+ entries$/);
+  test('the options page shows a non-zero dictionary count once seeded', async ({ context, extensionId }) => {
+    // The one test that seeds all ~219k entries from scratch: about a minute
+    // on a fast machine, more on a busy one.
+    test.setTimeout(240_000);
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/options.html`);
+
+    // Seeding ~219k entries from scratch on a brand-new profile can take a while.
+    await expect(page.locator('#dict-count')).not.toHaveText('…', { timeout: 200_000 });
+    await expect(page.locator('#dict-count')).toHaveText(/^[\d,]+ entries$/);
+  });
 });
 
 test('the options page opens and persists the deck name and Claude API key across a reload', async ({ context, extensionId }) => {
@@ -504,4 +511,39 @@ test('word groups: create a named group, add a word into it from the popup, remo
   await review.click('[data-action="delete-group"]');
   await review.click('[data-action="delete-group"]');
   await expect(review.locator('.group-row')).toHaveCount(0);
+});
+
+test('words and groups can be backed up to a file and restored from it', async ({ context, extensionId }) => {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.evaluate(async () => {
+    const runtime = (globalThis as unknown as { chrome: { runtime: { sendMessage(m: unknown): Promise<unknown> } } }).chrome.runtime;
+    await runtime.sendMessage({ type: 'srsGroups', op: 'create', name: 'Verbs' });
+    const card = { entryId: 1, headword: '読む', reading: 'よむ', glosses: 'to read' };
+    await runtime.sendMessage({ type: 'addToSrs', card, groupId: 1 });
+  });
+
+  const downloading = options.waitForEvent('download');
+  await options.click('#export-words');
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^kanjiflow-words-\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(options.locator('#backup-hint')).toHaveText('Backed up 1 word.');
+  const backupPath = await download.path();
+
+  // Lose everything, then restore it from the file.
+  const review = await context.newPage();
+  await review.goto(`chrome-extension://${extensionId}/review.html#words`);
+  await review.click('[data-action="delete"]');
+  await review.click('[data-action="delete"]');
+  await expect(review.locator('.word-row')).toHaveCount(0);
+  await review.goto(`chrome-extension://${extensionId}/review.html#groups`);
+  await review.click('[data-action="delete-group"]');
+  await review.click('[data-action="delete-group"]');
+  await expect(review.locator('.group-row')).toHaveCount(0);
+
+  await options.setInputFiles('#import-words', backupPath);
+  await expect(options.locator('#backup-hint')).toHaveText('Restored: 1 new word, 1 new group.');
+  await review.reload();
+  await expect(review.locator('.group-row .word-headword')).toHaveText('Verbs');
+  await expect(review.locator('.group-count')).toHaveText('1 word');
 });

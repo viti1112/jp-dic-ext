@@ -1,0 +1,23 @@
+/** A place on the review page, from its URL hash. */
+export type Route =
+  | { name: 'due' }
+  | { name: 'words' }
+  | { name: 'groups' }
+  | { name: 'group'; groupId: number }
+  | { name: 'practice'; groupId: number | null };
+
+/** Parses the hash: '', #words, #groups, #group/ID, #practice or #practice/ID. Anything else is the review. */
+export function parseRoute(hash: string): Route {
+  const [name, id] = hash.replace(/^#/, '').split('/');
+  const groupId = Number(id);
+  const hasGroupId = Number.isSafeInteger(groupId) && groupId > 0;
+  if ((name === 'words' || name === 'groups') && id === undefined) return { name };
+  if (name === 'group' && hasGroupId) return { name, groupId };
+  if (name === 'practice' && (id === undefined || hasGroupId)) return { name, groupId: hasGroupId ? groupId : null };
+  return { name: 'due' };
+}
+
+/** The tab to highlight: a single group lives under Groups. */
+export function tabFor(route: Route): string {
+  return route.name === 'group' ? 'groups' : route.name;
+}

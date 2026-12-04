@@ -39,8 +39,8 @@ export function renderQuizCard({ card, allCards, extraGlosses, progressText, onD
   content.innerHTML = `
     <div class="progress">${escapeHtml(progressText)}</div>
     <div class="card quiz-card">
-      <div class="headword">${escapeHtml(card.headword)} <button type="button" class="speak-btn" data-speak title="Listen">\u{1F50A}</button></div>
-      <div class="reading quiz-reading" hidden>${escapeHtml(card.reading)}</div>
+      <div class="headword"><span lang="ja">${escapeHtml(card.headword)}</span> <button type="button" class="speak-btn" data-speak title="Listen" aria-label="Listen">\u{1F50A}</button></div>
+      <div class="reading quiz-reading" lang="ja" hidden>${escapeHtml(card.reading)}</div>
       <div class="quiz-prompt">What does it mean?</div>
       <div class="choices">
         ${question.options

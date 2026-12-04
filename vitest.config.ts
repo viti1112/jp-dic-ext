@@ -21,5 +21,18 @@ export default defineConfig({
     // pattern matches *.spec.ts too, so without this it would also try to
     // run them itself, in jsdom, with no extension context at all.
     exclude: [...configDefaults.exclude, '**/.claude/worktrees/**', '**/e2e/**'],
+    // The lookup popup's shadow root is closed in real builds; tests inspect
+    // its contents, so they get the open one (see popupShadowMode()).
+    env: { VITE_OPEN_SHADOW_ROOT: 'true' },
+    // `npm run test:coverage`. Measured over all source, not just what the
+    // tests happen to import. The content script and background are
+    // thin wiring that the end-to-end tests (e2e/) exercise in a real
+    // browser, so they are left out of the unit-test numbers.
+    coverage: {
+      provider: 'v8',
+      include: ['entrypoints/**/*.ts', 'components/**/*.ts', 'utils/**/*.ts'],
+      exclude: ['**/*.test.ts', 'utils/testing/**', 'entrypoints/background.ts', 'entrypoints/content.ts'],
+      thresholds: { lines: 80, statements: 80, functions: 80, branches: 75 },
+    },
   },
 });

@@ -29,7 +29,7 @@ jobs:
           printf '{"version":"test"}\n' > public/dictionary/version.json
           npx wxt prepare
       - run: npm run compile
-      - run: npm run test
+      - run: npm run test:coverage
 
   build:
     runs-on: ubuntu-latest
@@ -51,10 +51,18 @@ jobs:
           [ -f data/raw/JMdict_e ] || npm run fetch:dictionary
           npm run build:dictionary
       - run: npm run build
+      # Same extension, with the lookup popup's shadow root open so Playwright
+      # can see inside it (see .env.e2e) - what the e2e job tests.
+      - run: npm run build:e2e
       - uses: actions/upload-artifact@v7
         with:
           name: chrome-mv3
           path: .output/chrome-mv3
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chrome-mv3-e2e
+          path: .output/chrome-mv3-e2e
           retention-days: 1
 
   e2e:
@@ -69,8 +77,8 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
-          name: chrome-mv3
-          path: .output/chrome-mv3
+          name: chrome-mv3-e2e
+          path: .output/chrome-mv3-e2e
       # Loading an unpacked MV3 extension needs a real Chromium, not jsdom -
       # this is the one job that exercises the actual service-worker
       # lifecycle (cold start, message registration) a unit test can't see.
