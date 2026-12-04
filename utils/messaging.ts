@@ -2,6 +2,8 @@ import { browser } from 'wxt/browser';
 import type { AddToAnkiResult, AnkiCard } from './anki.ts';
 import type { GenerateExamplesResult } from './claude.ts';
 import type { LookupMatch } from './dictionary/lookup.ts';
+import { isAllowedSender, parseMessage } from './message-guard.ts';
+import type { ImportResult, SrsBackup } from './srs/backup.ts';
 import type { CreateGroupResult, GroupWithCount } from './srs/groups.ts';
 import type { NewSrsCard, ReviewQuality, SrsCard } from './srs/types.ts';
 
@@ -89,6 +91,25 @@ export interface GenerateExamplesRequestMessage {
   gloss: string;
 }
 
+export interface ExportSrsDataRequestMessage {
+  type: 'exportSrsData';
+}
+
+export interface ImportSrsDataRequestMessage {
+  type: 'importSrsData';
+  /** A parsed backup file - unknown until utils/srs/backup.ts has checked it. */
+  data: unknown;
+}
+
+export interface ExportSrsDataResponseMessage {
+  /** `null` if the export failed. */
+  backup: SrsBackup | null;
+}
+
+export interface ImportSrsDataResponseMessage {
+  result: ImportResult;
+}
+
 export type ExtensionMessage =
   | LookupRequestMessage
   | AddToAnkiRequestMessage
@@ -101,7 +122,9 @@ export type ExtensionMessage =
   | DeleteSrsCardRequestMessage
   | GetRandomGlossesRequestMessage
   | SrsGroupRequestMessage
-  | GenerateExamplesRequestMessage;
+  | GenerateExamplesRequestMessage
+  | ExportSrsDataRequestMessage
+  | ImportSrsDataRequestMessage;
 
 export interface LookupResponseMessage {
   match: LookupMatch | null;
@@ -165,6 +188,8 @@ interface MessageHandlers {
   getRandomGlosses: (count: number) => Promise<string[]>;
   srsGroups: <O extends SrsGroupOperation>(operation: O) => Promise<SrsGroupResults[O['op']]>;
   generateExamples: (headword: string, reading: string, gloss: string) => Promise<GenerateExamplesResult>;
+  exportSrsData: () => Promise<SrsBackup>;
+  importSrsData: (data: unknown) => Promise<ImportResult>;
 }
 
 /**
@@ -259,9 +284,36 @@ export async function requestGenerateExamples(headword: string, reading: string,
   return response?.result ?? { ok: false, reason: 'unreachable' };
 }
 
-/** Registers the background-side handler for every `ExtensionMessage` variant. */
+/** Every saved word and group, for a backup file. `null` if the export failed. */
+export async function requestExportSrsData(): Promise<SrsBackup | null> {
+  const message: ExportSrsDataRequestMessage = { type: 'exportSrsData' };
+  const response = (await browser.runtime.sendMessage(message)) as ExportSrsDataResponseMessage | undefined;
+  return response?.backup ?? null;
+}
+
+/** Merges a backup file into the saved words and groups. */
+export async function requestImportSrsData(data: unknown): Promise<ImportResult> {
+  const message: ImportSrsDataRequestMessage = { type: 'importSrsData', data };
+  const response = (await browser.runtime.sendMessage(message)) as ImportSrsDataResponseMessage | undefined;
+  return response?.result ?? { ok: false, reason: 'failed' };
+}
+
+/**
+ * Registers the background-side handler for every `ExtensionMessage` variant.
+ * Each incoming message is first checked by utils/message-guard.ts: a
+ * malformed one, one from another extension, or one a content script has no
+ * business sending is answered with `undefined` - the same "no answer"
+ * every `request*()` helper above already maps to its failure value.
+ */
 export function registerMessageHandlers(handlers: MessageHandlers): void {
-  browser.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendResponse) => {
+  const extensionOrigin = browser.runtime.getURL('/');
+  browser.runtime.onMessage.addListener((raw: unknown, sender, sendResponse) => {
+    const message = parseMessage(raw);
+    if (!message || !isAllowedSender(message, sender, browser.runtime.id, extensionOrigin)) {
+      console.warn('Ignored a message that failed validation:', (raw as { type?: unknown } | null)?.type);
+      sendResponse(undefined);
+      return undefined;
+    }
     switch (message.type) {
       case 'lookup':
         handlers
@@ -352,8 +404,24 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
           .then((result) => sendResponse({ result } satisfies GenerateExamplesResponseMessage))
           .catch(() => sendResponse({ result: { ok: false, reason: 'unreachable' } } satisfies GenerateExamplesResponseMessage));
         return true;
-      default:
-        return undefined;
+      case 'exportSrsData':
+        handlers
+          .exportSrsData()
+          .then((backup) => sendResponse({ backup } satisfies ExportSrsDataResponseMessage))
+          .catch((error: unknown) => {
+            console.error('exportSrsData failed:', error);
+            sendResponse({ backup: null } satisfies ExportSrsDataResponseMessage);
+          });
+        return true;
+      case 'importSrsData':
+        handlers
+          .importSrsData(message.data)
+          .then((result) => sendResponse({ result } satisfies ImportSrsDataResponseMessage))
+          .catch((error: unknown) => {
+            console.error('importSrsData failed:', error);
+            sendResponse({ result: { ok: false, reason: 'failed' } } satisfies ImportSrsDataResponseMessage);
+          });
+        return true;
     }
   });
 }

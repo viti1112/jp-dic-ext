@@ -171,3 +171,62 @@ input:focus {
   color: var(--muted);
   min-height: 14px;
 }
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.action-btn.secondary {
+  color: var(--ink);
+  background: #fff;
+  border-color: var(--border);
+}
+
+.action-btn:hover {
+  filter: brightness(0.95);
+}
+
+.action-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.action-btn:focus-visible,
+input[type='file']:focus-visible + .action-btn,
+.segmented button:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The file input sits behind its label button; still focusable from the keyboard. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.section-label + .button-row {
+  margin-bottom: 4px;
+}

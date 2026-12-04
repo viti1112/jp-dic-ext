@@ -107,16 +107,26 @@ export async function pingAnkiConnect(): Promise<boolean> {
  * settings; the model name defaults to "Basic" since there's no UI yet to
  * pick a different note type.
  */
+/** Anki renders note fields as HTML, so dictionary text like "less-than mark (<)" must be escaped or it breaks the card. */
+export function escapeAnkiHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Reverses `escapeAnkiHtml` - for showing a card's Front as plain text (e.g. the popup's recent-cards log). */
+export function unescapeAnkiHtml(html: string): string {
+  return html.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
 export function basicCardFromEntry(entry: DictionaryEntry, deckName: string, modelName = 'Basic'): AnkiCard {
   const { headword, reading, glosses, showReading } = entryDisplayFields(entry);
-  const front = showReading ? `${headword} (${reading})` : headword;
+  const front = escapeAnkiHtml(showReading ? `${headword} (${reading})` : headword);
 
   return {
     deckName,
     modelName,
     fields: {
       Front: front,
-      Back: glosses.join('<br>'),
+      Back: glosses.map(escapeAnkiHtml).join('<br>'),
     },
   };
 }

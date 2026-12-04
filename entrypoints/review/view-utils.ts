@@ -29,8 +29,8 @@ export function renderErrorBanner(message: string): void {
 export function wordMainHtml(card: SrsCard, extraHtml = ''): string {
   return `
     <div class="word-main">
-      <span class="word-headword">${escapeHtml(card.headword)}</span>
-      <span class="word-reading">${escapeHtml(card.reading)}</span>
+      <span class="word-headword" lang="ja">${escapeHtml(card.headword)}</span>
+      <span class="word-reading" lang="ja">${escapeHtml(card.reading)}</span>
       <div class="word-glosses">${escapeHtml(card.glosses)}</div>
       ${extraHtml}
     </div>`;

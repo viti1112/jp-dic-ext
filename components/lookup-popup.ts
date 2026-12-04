@@ -144,19 +144,21 @@ export class LookupPopup {
     onAdd: AddCardHandler,
     onExample: GenerateExamplesHandler,
     getGroupChoice: () => GroupChoice | null = () => null,
+    shadowMode: ShadowRootMode = popupShadowMode(import.meta.env.VITE_OPEN_SHADOW_ROOT),
   ) {
     this.getButtonLabel = getButtonLabel;
     this.onAdd = onAdd;
     this.onExample = onExample;
     this.getGroupChoice = getGroupChoice;
     this.host = document.createElement('div');
-    const shadow = this.host.attachShadow({ mode: 'open' });
+    const shadow = this.host.attachShadow({ mode: shadowMode });
 
     const style = document.createElement('style');
     style.textContent = POPUP_STYLES;
 
     this.container = document.createElement('div');
     this.container.className = 'popup';
+    this.container.lang = 'en'; // the page around it may well be lang="ja"; Japanese parts set their own lang below
     this.container.style.display = 'none';
 
     shadow.append(style, this.container);
@@ -170,7 +172,7 @@ export class LookupPopup {
   /**
    * True if `target` is anywhere inside this popup - a click event that
    * crosses the shadow boundary is retargeted to `host` itself (the shadow
-   * root is `mode: 'open'`, but `target` as seen by a listener outside the
+   * root is open in test builds, but `target` as seen by a listener outside the
    * tree is still the host element, not whatever was actually clicked
    * inside it), so comparing against `host` covers every click inside the
    * popup without needing `composedPath()`.
@@ -254,6 +256,17 @@ const MAX_SENSES_PER_ENTRY = 2;
  * and add-card button, so its senses are never mistaken for belonging to a
  * different entry.
  */
+/**
+ * The popup's shadow root is closed in the shipped extension, so the page
+ * it sits in can't read which words the user looks up or reach in and
+ * change the group picker. A build made for the end-to-end tests
+ * (VITE_OPEN_SHADOW_ROOT=true) opens it, since Playwright can't see inside
+ * a closed one.
+ */
+export function popupShadowMode(openForTests: string | undefined): ShadowRootMode {
+  return openForTests === 'true' ? 'open' : 'closed';
+}
+
 function renderMatch(match: LookupMatch, context: RenderContext): Node[] {
   return match.entries.slice(0, MAX_MATCHED_ENTRIES).map((entry) => renderEntry(entry, match.matchedText, context));
 }
@@ -270,12 +283,14 @@ function renderEntry(
 
   const headword = document.createElement('span');
   headword.className = 'headword';
+  headword.lang = 'ja';
   headword.textContent = entryHeadword || matchedText;
   entryEl.append(headword);
 
   if (showReading) {
     const readingEl = document.createElement('span');
     readingEl.className = 'reading';
+    readingEl.lang = 'ja';
     readingEl.textContent = reading;
     entryEl.append(readingEl);
   }
@@ -316,6 +331,7 @@ function renderSpeakButton(text: string): HTMLButtonElement {
   button.type = 'button';
   button.className = 'speak-btn';
   button.title = 'Listen';
+  button.setAttribute('aria-label', 'Listen');
   button.textContent = '\u{1F50A}'; // 🔊
 
   button.addEventListener('click', (event) => {
@@ -369,6 +385,7 @@ function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamples
     onExample(entry)
       .then((result) => {
         if (result.ok) {
+          examplesEl.lang = 'ja';
           examplesEl.textContent = result.sentences.join(' / ');
           button.remove(); // no point asking Claude twice for the same entry
         } else {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LookupPopup } from './lookup-popup.ts';
+import { LookupPopup, popupShadowMode } from './lookup-popup.ts';
 
 // jsdom marks every dispatched event untrusted; the real guard is covered
 // separately in lookup-popup.trusted.test.ts.
@@ -335,5 +335,24 @@ describe('LookupPopup', () => {
     expect(spoken).toEqual([{ text: 'よむ', lang: 'ja-JP' }]);
 
     vi.unstubAllGlobals();
+  });
+
+  it('uses a closed shadow root unless built for the end-to-end tests, so pages can’t read or drive it', () => {
+    expect(popupShadowMode(undefined)).toBe('closed');
+    expect(popupShadowMode('false')).toBe('closed');
+    expect(popupShadowMode('true')).toBe('open');
+
+    new LookupPopup(() => '+ SRS', async () => ({ ok: true }), noExamples, () => null, 'closed');
+    expect(getPopupHost().shadowRoot).toBeNull();
+  });
+
+  it('marks Japanese text as lang="ja" inside an English popup, and labels the speak button', () => {
+    const popup = new LookupPopup(() => '+ SRS', async () => ({ ok: true }), noExamples);
+    popup.show(MATCH, 0, 0);
+    const container = getPopupElement();
+    expect(container.lang).toBe('en');
+    expect(container.querySelector<HTMLElement>('.headword')!.lang).toBe('ja');
+    expect(container.querySelector<HTMLElement>('.reading')!.lang).toBe('ja');
+    expect(container.querySelector('.speak-btn')!.getAttribute('aria-label')).toBe('Listen');
   });
 });

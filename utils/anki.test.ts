@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addNoteToAnki, basicCardFromEntry } from './anki.ts';
+import { addNoteToAnki, basicCardFromEntry, escapeAnkiHtml, unescapeAnkiHtml } from './anki.ts';
 import type { DictionaryEntry } from './dictionary/types.ts';
 
 afterEach(() => {
@@ -92,6 +92,19 @@ describe('basicCardFromEntry', () => {
   it('puts the kanji with its reading in parens on the Front', () => {
     const card = basicCardFromEntry(entry, 'Japanese');
     expect(card.fields.Front).toBe('読む (よむ)');
+  });
+
+  it('escapes HTML in the word and its meanings, since Anki renders fields as HTML', () => {
+    const card = basicCardFromEntry(
+      { id: 2, kanji: ['小なり'], readings: ['しょうなり'], priority: [], senses: [{ pos: ['n'], glosses: ['less-than mark (<)', 'A & B'] }] },
+      'Japanese',
+    );
+    expect(card.fields.Back).toBe('less-than mark (&lt;); A &amp; B');
+    expect(basicCardFromEntry({ ...entry, kanji: ['<b>'] }, 'Japanese').fields.Front).toBe('&lt;b&gt; (よむ)');
+  });
+
+  it('unescapeAnkiHtml undoes escapeAnkiHtml, including text that already looks escaped', () => {
+    for (const text of ['A & B', '(<)', '&lt; literally', '<b>&amp;</b>']) expect(unescapeAnkiHtml(escapeAnkiHtml(text))).toBe(text);
   });
 
   it('joins up to 3 senses on the Back with <br>', () => {

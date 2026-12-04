@@ -26,11 +26,12 @@ export async function showGroups(isCurrent: () => boolean): Promise<void> {
     const content = contentRoot();
     content.innerHTML = `
       <form class="group-form" novalidate>
-        <input type="text" name="name" class="group-name-input" placeholder="New group name, e.g. JLPT N5"
+        <label class="visually-hidden" for="group-name">New group name</label>
+        <input type="text" id="group-name" name="name" class="group-name-input" aria-describedby="group-form-error" placeholder="New group name, e.g. JLPT N5"
           maxlength="${MAX_GROUP_NAME_LENGTH}" autocomplete="off" value="${escapeHtml(draftName)}" />
         <button type="submit" class="reveal-btn">Create group</button>
       </form>
-      <div class="form-error" role="alert">${escapeHtml(errorText)}</div>
+      <div class="form-error" id="group-form-error" role="alert">${escapeHtml(errorText)}</div>
       ${
         groups.length === 0
           ? `<div class="card"><div class="empty-state">No groups yet. Create one above, then pick it when you add a word with “+ SRS”, or from My words.</div></div>`
@@ -149,7 +150,7 @@ export async function showGroup(isCurrent: () => boolean, groupId: number, onWor
                   (card) => `
                 <li class="word-row" data-id="${card.id}">
                   ${wordMainHtml(card)}
-                  <button type="button" class="speak-btn" data-speak title="Listen">\u{1F50A}</button>
+                  <button type="button" class="speak-btn" data-speak title="Listen" aria-label="Listen">\u{1F50A}</button>
                   <button type="button" class="secondary-btn remove-btn" data-action="remove" title="Take the word out of this group; it stays in My words">Remove from group</button>
                   <button type="button" class="delete-btn" data-action="delete" title="Delete the word everywhere">Delete</button>
                 </li>`,
