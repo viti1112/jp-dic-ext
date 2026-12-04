@@ -69,6 +69,55 @@ describe('seedIfEmpty', () => {
 
     expect(count).toBe(3);
   });
+
+  it('writes entries in chunks, one transaction per chunk, rather than one huge transaction', async () => {
+    globalThis.fetch = mockFetch(FIXTURE_ENTRIES, 'v1');
+    const transaction = vi.spyOn(db, 'transaction');
+    try {
+      await seedIfEmpty(db, 'fake://dictionary.json', 'fake://version.json', 1);
+      const writes = transaction.mock.calls.filter(([, mode]) => mode === 'readwrite');
+      // 1 to start the seed + 3 chunks of one entry each + 1 to mark it complete.
+      expect(writes.length).toBe(5);
+    } finally {
+      transaction.mockRestore();
+    }
+    expect(await db.count('entries')).toBe(3);
+  });
+
+  it('resumes an interrupted seed of the same version where it stopped, instead of starting over', async () => {
+    // An entry with no `id` fails its put() - standing in for the service
+    // worker being killed partway through: chunk 1 lands, chunk 2 never does.
+    const broken = [FIXTURE_ENTRIES[0], { ...FIXTURE_ENTRIES[1], id: undefined }, FIXTURE_ENTRIES[2]] as DictionaryEntry[];
+    globalThis.fetch = mockFetch(broken, 'v1');
+    await expect(seedIfEmpty(db, 'fake://dictionary.json', 'fake://version.json', 1)).rejects.toThrow();
+    expect(await db.count('entries')).toBe(1);
+    expect(await db.get('meta', 'version')).toBeUndefined(); // not marked complete
+
+    globalThis.fetch = mockFetch(FIXTURE_ENTRIES, 'v1');
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put');
+    try {
+      const count = await seedIfEmpty(db, 'fake://dictionary.json', 'fake://version.json', 1);
+      expect(count).toBe(3);
+      const writtenIds = put.mock.calls.map(([value]) => (value as { id?: number }).id).filter((id) => id !== undefined);
+      expect(writtenIds).toEqual([2, 3]); // entry 1 was already written - not re-put
+    } finally {
+      put.mockRestore();
+    }
+    expect(await db.get('meta', 'version')).toBe('v1');
+  });
+
+  it('does not treat a partially-seeded database as complete when version.json is unreachable', async () => {
+    const broken = [FIXTURE_ENTRIES[0], { ...FIXTURE_ENTRIES[1], id: undefined }] as DictionaryEntry[];
+    globalThis.fetch = mockFetch(broken, 'v1');
+    await expect(seedIfEmpty(db, 'fake://dictionary.json', 'fake://version.json', 1)).rejects.toThrow();
+
+    globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
+      if (String(input).includes('version')) throw new TypeError('Failed to fetch');
+      return { json: async () => FIXTURE_ENTRIES } as Response;
+    });
+    const count = await seedIfEmpty(db, 'fake://dictionary.json', 'fake://version.json', 1);
+    expect(count).toBe(3);
+  });
 });
 
 describe('lookupExact', () => {

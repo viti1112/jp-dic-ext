@@ -3,6 +3,8 @@ import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import type { DictionaryEntry } from '@/utils/dictionary/types.ts';
 import { MAX_MATCHED_ENTRIES } from '@/utils/dictionary/lookup.ts';
 import type { LookupMatch } from '@/utils/dictionary/lookup.ts';
+import type { Box } from '@/utils/content/hover-zone.ts';
+import { isTrustedEvent } from '@/utils/content/trusted-event.ts';
 import { speakJapanese } from '@/utils/tts.ts';
 
 const POPUP_STYLES = `
@@ -138,7 +140,11 @@ export class LookupPopup {
     return target === this.host;
   }
 
-  show(match: LookupMatch, x: number, y: number): void {
+  /**
+   * Shows `match` near the cursor at (`x`, `y`) or, given the hovered
+   * character's box as `anchor`, directly under (or above) that character.
+   */
+  show(match: LookupMatch, x: number, y: number, anchor?: Box): void {
     if (this.pinned) return;
     this.container.replaceChildren(...renderMatch(match, this.getButtonLabel, this.onAdd, this.onExample));
     // Render off-screen first to measure the popup's actual size (depends on
@@ -149,10 +155,28 @@ export class LookupPopup {
     this.container.style.top = '0px';
     this.container.style.display = 'block';
     const { offsetWidth, offsetHeight } = this.container;
-    const clampedX = Math.max(0, Math.min(x, window.innerWidth - offsetWidth));
-    const clampedY = Math.max(0, Math.min(y + 20, window.innerHeight - offsetHeight));
+    let left = x;
+    let top = y + 20;
+    if (anchor) {
+      // Right under the hovered character, so moving the cursor straight
+      // down from the word lands in the popup (see isInHoverZone); flipped
+      // above it when there is no room below.
+      left = anchor.left;
+      top = anchor.bottom + ANCHOR_GAP_PX;
+      const above = anchor.top - ANCHOR_GAP_PX - offsetHeight;
+      if (top + offsetHeight > window.innerHeight && above >= 0) top = above;
+    }
+    const clampedX = Math.max(0, Math.min(left, window.innerWidth - offsetWidth));
+    const clampedY = Math.max(0, Math.min(top, window.innerHeight - offsetHeight));
     this.container.style.left = `${clampedX}px`;
     this.container.style.top = `${clampedY}px`;
+  }
+
+  /** The popup's box on screen, or null while it is hidden. */
+  getBounds(): Box | null {
+    if (this.container.style.display === 'none') return null;
+    const { left, top, right, bottom } = this.container.getBoundingClientRect();
+    return { left, top, right, bottom };
   }
 
   hide(): void {
@@ -171,6 +195,9 @@ export class LookupPopup {
     this.container.style.display = 'none';
   }
 }
+
+/** Space between the hovered character and the popup placed under it. */
+const ANCHOR_GAP_PX = 4;
 
 const MAX_SENSES_PER_ENTRY = 2;
 
@@ -253,6 +280,7 @@ function renderSpeakButton(text: string): HTMLButtonElement {
 
   button.addEventListener('click', (event) => {
     event.stopPropagation(); // same reason as the add-card button: don't let this double as a pin-click
+    if (!isTrustedEvent(event)) return;
     speakJapanese(text);
   });
 
@@ -293,6 +321,7 @@ function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamples
 
   button.addEventListener('click', (event) => {
     event.stopPropagation(); // same reason as the other buttons: don't let this double as a pin-click
+    if (!isTrustedEvent(event)) return; // a page script must not spend the user's API credit
     if (button.disabled) return;
 
     button.disabled = true;
@@ -323,6 +352,7 @@ function renderAddButton(entry: DictionaryEntry, getButtonLabel: () => string, o
     // listener - that listener's job is pinning an unpinned popup, and this
     // button is only clickable once already pinned.
     event.stopPropagation();
+    if (!isTrustedEvent(event)) return; // only the user, not a page script, decides what gets added
     if (button.disabled) return;
 
     setButtonState(button, { text: '...', disabled: true });

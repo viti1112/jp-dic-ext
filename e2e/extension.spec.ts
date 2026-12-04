@@ -181,6 +181,56 @@ test('the "+ Anki" button fails gracefully (not a hang or a crash) when AnkiConn
   await expect(addButton).toHaveText('✗ Error', { timeout: 15_000 });
 });
 
+test('hovering the right half of a one-kanji link still looks that kanji up', async ({ context, demoUrl }) => {
+  const page = await context.newPage();
+  await page.goto(demoUrl);
+
+  // Over the right half of a glyph, caretRangeFromPoint puts the caret
+  // *after* it - for the only character of a link, that's the very end of
+  // its text node. This used to leave nothing to look up, so the popup
+  // never showed there.
+  const center = await locateChar(page, '#link', '猫');
+  const width = await page.evaluate(() => document.querySelector('#link')!.getBoundingClientRect().width);
+  const target = { x: center.x + width * 0.3, y: center.y };
+  await page.mouse.move(target.x, target.y - 50);
+  await hoverUntilVisible(page, target, 'Shift');
+  await page.keyboard.up('Shift');
+
+  await expect(page.locator('.headword').first()).toHaveText('猫');
+});
+
+test('moving the cursor down from the word into the popup keeps it open, so a card can be added without pinning', async ({ context, extensionId, demoUrl }) => {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.click('#backend-segmented button[data-backend="srs"]');
+  await options.waitForTimeout(300);
+  await options.close();
+
+  const page = await context.newPage();
+  await page.goto(demoUrl);
+
+  const target = await locateChar(page, '#text', '読みました');
+  await page.mouse.move(target.x, target.y - 50);
+  await hoverUntilVisible(page, target, 'Shift');
+  await page.keyboard.up('Shift'); // the user lets go of the key on the way down
+
+  const addButton = page.locator('.add-btn').first();
+  const popupBox = (await page.locator('.popup').boundingBox())!;
+  const buttonBox = (await addButton.boundingBox())!;
+  // Straight down into the popup, then across to the button - over the
+  // gap under the word and over page text covered by the popup.
+  await page.mouse.move(target.x, popupBox.y + 10, { steps: 10 });
+  await page.mouse.move(buttonBox.x + buttonBox.width / 2, buttonBox.y + buttonBox.height / 2, { steps: 10 });
+  await expect(page.locator('.headword').first()).toHaveText('読む');
+
+  await page.mouse.click(buttonBox.x + buttonBox.width / 2, buttonBox.y + buttonBox.height / 2);
+  await expect(addButton).toHaveText('✓ Added', { timeout: 10_000 });
+
+  // Leaving the popup without the modifier closes it as before.
+  await page.mouse.move(5, 5, { steps: 5 });
+  await expect(page.locator('.headword').first()).toBeHidden();
+});
+
 test('click-to-pin does not hijack a real link click', async ({ context, demoUrl }) => {
   const page = await context.newPage();
   await page.goto(demoUrl);
@@ -207,10 +257,12 @@ test('click-to-pin does not hijack a real link click', async ({ context, demoUrl
 
   // If the click had pinned the popup on the original page instead,
   // show()/hide() would both be no-ops until Escape - releasing Shift
-  // (checked before anything else in the mousemove handler) should hide it
-  // normally, proving it never pinned.
+  // (checked before anything else in the mousemove handler) and moving off
+  // the word should hide it normally, proving it never pinned. (Moving off
+  // it, not just nudging: over the word itself, or on the way into the
+  // popup, an unpinned popup deliberately stays open - see isInHoverZone.)
   await page.keyboard.up('Shift');
-  await page.mouse.move(target.x, target.y - 1, { steps: 2 });
+  await page.mouse.move(target.x, target.y - 50, { steps: 2 });
   await expect(page.locator('.headword').first()).toBeHidden();
 });
 

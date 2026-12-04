@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { extractTextRun, isInsideRubyText, isInteractiveElement } from './text-run.ts';
+import { characterIndexAtPoint, extractTextRun, isInsideRubyText, isInteractiveElement } from './text-run.ts';
 
 describe('isInsideRubyText', () => {
   it('is false for a plain text node', () => {
@@ -45,6 +45,58 @@ describe('extractTextRun', () => {
     const textNode = document.querySelector('p')!.firstChild!;
     expect(extractTextRun(textNode, 99)).toBeNull();
     expect(extractTextRun(textNode, -1)).toBeNull();
+  });
+});
+
+describe('extractTextRun across elements', () => {
+  const firstText = (selector: string) => document.querySelector(selector)!.firstChild!;
+
+  it('continues a word split across elements inside a link', () => {
+    document.body.innerHTML = '<p><a href="#"><span id="s">日本</span><span>語</span></a>を勉強</p>';
+    expect(extractTextRun(firstText('#s'), 0)).toEqual({ text: '日本語を勉強', cursorIndex: 0 });
+  });
+
+  it('continues out of a link into the text after it', () => {
+    document.body.innerHTML = '<p><a id="a" href="#">猫</a>についての記事</p>';
+    expect(extractTextRun(firstText('#a'), 0)?.text).toBe('猫についての記事');
+  });
+
+  it('skips furigana when continuing through ruby', () => {
+    document.body.innerHTML = '<p><ruby id="r">日<rt>に</rt>本<rt>ほん</rt></ruby>語</p>';
+    expect(extractTextRun(firstText('#r'), 0)?.text).toBe('日本語');
+  });
+
+  it('stops at a line break and at a block boundary', () => {
+    document.body.innerHTML = '<p id="a">日本<br>語</p><p>犬</p><div><p id="b">猫</p>鳥</div>';
+    expect(extractTextRun(firstText('#a'), 0)?.text).toBe('日本');
+    expect(extractTextRun(document.querySelector('#a')!.lastChild!, 0)?.text).toBe('語');
+    expect(extractTextRun(firstText('#b'), 0)?.text).toBe('猫');
+  });
+
+  it('stops collecting once maxAhead characters past the cursor are available', () => {
+    document.body.innerHTML = '<p><b id="b">一二</b><i>三四</i><u>五六</u></p>';
+    expect(extractTextRun(firstText('#b'), 1, 3)?.text).toBe('一二三四');
+  });
+});
+
+describe('characterIndexAtPoint', () => {
+  // Fake layout: every character is a 10x10 box in a row starting at x=0.
+  const rectOf = (_node: Text, index: number) => new DOMRect(index * 10, 0, 10, 10);
+  const textNode = () => {
+    document.body.innerHTML = '<p><a href="#">猫</a></p>';
+    return document.querySelector('a')!.firstChild as Text;
+  };
+
+  it('keeps the caret offset when the point is over that character', () => {
+    expect(characterIndexAtPoint(textNode(), 0, 2, 5, rectOf)).toBe(0);
+  });
+
+  it('steps back one character when the caret landed after the glyph under the point (its right half)', () => {
+    expect(characterIndexAtPoint(textNode(), 1, 8, 5, rectOf)).toBe(0);
+  });
+
+  it('leaves the offset alone when the point is over neither neighbour (e.g. past the end of the line)', () => {
+    expect(characterIndexAtPoint(textNode(), 1, 50, 5, rectOf)).toBe(1);
   });
 });
 
