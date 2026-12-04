@@ -7,13 +7,13 @@ export async function showPractice(isCurrent: () => boolean): Promise<void> {
   const cards = await requestAllSrsCards();
   if (!isCurrent()) return;
   if (cards === null) {
-    contentRoot().innerHTML = `<div class="card"><div class="empty-state">Не удалось загрузить список слов — попробуйте обновить страницу.</div></div>`;
+    contentRoot().innerHTML = `<div class="card"><div class="empty-state">Couldn’t load your word list — try reloading the page.</div></div>`;
     return;
   }
   if (cards.length === 0) {
     contentRoot().innerHTML = `
       <div class="card">
-        <div class="empty-state">Список пуст. Наведите на слово на странице и нажмите «+ SRS», чтобы добавить его.</div>
+        <div class="empty-state">Your list is empty. Hover over a word on any page and press “+ SRS” to add it.</div>
       </div>
     `;
     return;
@@ -27,10 +27,10 @@ export async function showPractice(isCurrent: () => boolean): Promise<void> {
     if (isRoundOver(round)) {
       content.innerHTML = `
         <div class="card">
-          <div class="empty-state">Круг пройден — все ${round.total} ${pluralWords(round.total)} вспомнены.</div>
+          <div class="empty-state">Round complete — you remembered all ${round.total} ${pluralWords(round.total)}.</div>
           <div class="button-row">
-            <button type="button" class="reveal-btn" id="again-round">Ещё раз</button>
-            <a class="secondary-btn" href="#words">К списку</a>
+            <button type="button" class="reveal-btn" id="again-round">Go again</button>
+            <a class="secondary-btn" href="#words">Back to the list</a>
           </div>
         </div>
       `;
@@ -43,16 +43,16 @@ export async function showPractice(isCurrent: () => boolean): Promise<void> {
     }
     const card = round.queue[0]!;
     content.innerHTML = `
-      <div class="progress">Вспомнено ${round.remembered} из ${round.total} · свободное повторение, расписание не меняется</div>
+      <div class="progress">${round.remembered} of ${round.total} remembered · free practice, your review schedule isn’t affected</div>
       <div class="card">
         ${flashcardHtml(card, revealed)}
         ${
           revealed
             ? `<div class="rate-row">
-                 <button class="practice-btn" type="button" data-remembered="false">Не помню</button>
-                 <button class="practice-btn" type="button" data-remembered="true">Помню</button>
+                 <button class="practice-btn" type="button" data-remembered="false">Forgot</button>
+                 <button class="practice-btn" type="button" data-remembered="true">Remembered</button>
                </div>`
-            : `<button class="reveal-btn" type="button" id="reveal">Показать ответ</button>`
+            : `<button class="reveal-btn" type="button" id="reveal">Show answer</button>`
         }
       </div>
     `;
@@ -76,11 +76,7 @@ export async function showPractice(isCurrent: () => boolean): Promise<void> {
   render();
 }
 
-/** слово / слова / слов for Russian counts. */
+/** "word" or "words" for a count. */
 export function pluralWords(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'слово';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'слова';
-  return 'слов';
+  return n === 1 ? 'word' : 'words';
 }

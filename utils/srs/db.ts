@@ -91,7 +91,7 @@ export async function reviewCardById(
   return reviewed;
 }
 
-/** Every card, most recently added first - the "Мои слова" list. */
+/** Every card, most recently added first - the "My words" list. */
 export async function getAllCards(db: SrsDB): Promise<SrsCard[]> {
   const cards = await db.getAll('cards');
   return cards.sort((a, b) => b.id - a.id);

@@ -19,7 +19,7 @@ test('the options page shows a non-zero dictionary count once seeded', async ({ 
 
   // Seeding ~219k entries from scratch on a brand-new profile can take a while.
   await expect(page.locator('#dict-count')).not.toHaveText('…', { timeout: 60_000 });
-  await expect(page.locator('#dict-count')).toHaveText(/^[\d\s ]+ записей$/);
+  await expect(page.locator('#dict-count')).toHaveText(/^[\d,]+ entries$/);
 });
 
 test('the options page opens and persists the deck name and Claude API key across a reload', async ({ context, extensionId }) => {
@@ -35,7 +35,7 @@ test('the options page opens and persists the deck name and Claude API key acros
   const claudeKeyInput = page.locator('#claude-key-input');
   await claudeKeyInput.fill('sk-ant-e2e-test');
   await claudeKeyInput.dispatchEvent('change');
-  await expect(page.locator('#claude-key-hint')).toHaveText('Сохранено.');
+  await expect(page.locator('#claude-key-hint')).toHaveText('Saved.');
 
   await page.reload();
   await expect(page.locator('#deck-input')).toHaveValue('E2E::Deck');
@@ -177,7 +177,7 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   const review = await context.newPage();
   await review.goto(`chrome-extension://${extensionId}/review.html`);
 
-  // Scheduled review: "Не помню" keeps the word in this session...
+  // Scheduled review: "Again" keeps the word in this session...
   await review.click('#reveal');
   await review.click('.rate-btn[data-quality="again"]');
   await expect(review.locator('.headword')).toContainText('読む');
@@ -186,7 +186,7 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   await review.click('.rate-btn[data-quality="good"]');
   await expect(review.locator('.empty-state')).toBeVisible();
 
-  // It is still in "Мои слова", and can be practised round after round.
+  // It is still in "My words", and can be practised round after round.
   await review.click('.tabs a[data-route="words"]');
   await expect(review.locator('.word-row')).toHaveCount(1);
   await expect(review.locator('.word-headword')).toHaveText('読む');
@@ -202,7 +202,7 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   await review.click('.tabs a[data-route="words"]');
   const deleteButton = review.locator('.word-row .delete-btn');
   await deleteButton.click();
-  await expect(deleteButton).toHaveText('Точно удалить?');
+  await expect(deleteButton).toHaveText('Delete?');
   await deleteButton.click();
   await expect(review.locator('.word-row')).toHaveCount(0);
   await review.reload();

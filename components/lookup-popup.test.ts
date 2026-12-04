@@ -221,7 +221,7 @@ describe('LookupPopup', () => {
     expect(style).toMatch(/overflow-y:\s*auto/);
   });
 
-  it('clicking "Пример" calls onExample and renders the sentences, then removes the button', async () => {
+  it('clicking "Example" calls onExample and renders the sentences, then removes the button', async () => {
     const onExample = vi.fn(async () => ({ ok: true as const, sentences: ['本を読む。', '新聞を読みます。'] }));
     const popup = new LookupPopup(
       () => '+ Anki',
@@ -239,7 +239,7 @@ describe('LookupPopup', () => {
     expect(container.querySelector('.example-btn')).toBeNull(); // asked once, no point asking again
   });
 
-  it('clicking "Пример" with no API key configured shows a helpful message and becomes retryable after a cooldown', async () => {
+  it('clicking "Example" with no API key configured shows a helpful message and becomes retryable after a cooldown', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const onExample = vi.fn(async () => ({ ok: false as const, reason: 'no-api-key' as const }));
     const popup = new LookupPopup(
@@ -253,7 +253,7 @@ describe('LookupPopup', () => {
     const container = getPopupElement();
     const button = container.querySelector<HTMLButtonElement>('.example-btn')!;
     button.click();
-    await vi.waitFor(() => expect(container.querySelector('.examples')?.textContent).toContain('настройках'));
+    await vi.waitFor(() => expect(container.querySelector('.examples')?.textContent).toContain('settings'));
     expect(button.disabled).toBe(true); // not immediately retryable - avoids spamming the API on repeat failures
 
     await vi.advanceTimersByTimeAsync(3000);

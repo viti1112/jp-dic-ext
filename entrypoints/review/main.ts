@@ -11,9 +11,9 @@ app.innerHTML = `
   <div class="page">
     <div class="brand"><span class="brand-icon">字</span>KanjiFlow</div>
     <nav class="tabs">
-      <a href="#" data-route="due">Повторение</a>
-      <a href="#words" data-route="words">Мои слова <span class="tab-count" id="words-count"></span></a>
-      <a href="#practice" data-route="practice">Повторить все</a>
+      <a href="#" data-route="due">Review</a>
+      <a href="#words" data-route="words">My words <span class="tab-count" id="words-count"></span></a>
+      <a href="#practice" data-route="practice">Practice</a>
     </nav>
     <div id="content"></div>
   </div>

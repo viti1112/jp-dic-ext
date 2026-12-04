@@ -7,12 +7,12 @@ import { getSettings, updateSettings } from '@/utils/settings.ts';
 const ACTIVATION_LABELS: Record<ActivationMode, string> = {
   shift: 'Shift',
   alt: 'Alt',
-  always: 'Всегда',
+  always: 'Always',
 };
 
 const REVIEW_BACKEND_LABELS: Record<ReviewBackend, string> = {
   anki: 'Anki',
-  srs: 'Мини-SRS',
+  srs: 'Mini SRS',
 };
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -21,50 +21,50 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <span class="brand-icon">字</span>
       <div class="brand-text">
         <span class="brand-name">KanjiFlow</span>
-        <span class="brand-sub">Настройки</span>
+        <span class="brand-sub">Settings</span>
       </div>
     </header>
 
     <section class="section">
-      <h2 class="section-label">Активация поиска</h2>
+      <h2 class="section-label">Lookup activation</h2>
       <div class="segmented" id="activation-segmented">
         ${(Object.keys(ACTIVATION_LABELS) as ActivationMode[])
           .map((mode) => `<button type="button" data-mode="${mode}">${ACTIVATION_LABELS[mode]}</button>`)
           .join('')}
       </div>
-      <p class="section-help">Какую клавишу нужно удерживать при наведении, чтобы сработал поиск.</p>
+      <p class="section-help">Which key to hold while hovering to look a word up.</p>
     </section>
 
     <section class="section">
-      <h2 class="section-label">Карточки</h2>
+      <h2 class="section-label">Flashcards</h2>
       <div class="segmented" id="backend-segmented">
         ${(Object.keys(REVIEW_BACKEND_LABELS) as ReviewBackend[])
           .map((backend) => `<button type="button" data-backend="${backend}">${REVIEW_BACKEND_LABELS[backend]}</button>`)
           .join('')}
       </div>
-      <label class="field-label" for="deck-input">Колода Anki</label>
+      <label class="field-label" for="deck-input">Anki deck</label>
       <input id="deck-input" type="text" />
-      <p class="section-help">Используется только в режиме Anki; модель — стандартная «Basic», AnkiConnect на 127.0.0.1:8765.</p>
+      <p class="section-help">Only used in Anki mode; cards use the standard “Basic” note type, via AnkiConnect at 127.0.0.1:8765.</p>
     </section>
 
     <section class="section">
-      <h2 class="section-label">Примеры предложений (Claude API)</h2>
-      <label class="field-label" for="claude-key-input">API-ключ Anthropic</label>
+      <h2 class="section-label">Example sentences (Claude API)</h2>
+      <label class="field-label" for="claude-key-input">Anthropic API key</label>
       <div class="field-row">
         <input id="claude-key-input" type="password" placeholder="sk-ant-…" autocomplete="off" />
-        <button type="button" class="icon-btn" id="toggle-key-visibility">Показать</button>
+        <button type="button" class="icon-btn" id="toggle-key-visibility">Show</button>
       </div>
-      <p class="section-help">Опционально. Хранится только на этом устройстве (chrome.storage.local, не синхронизируется с другими устройствами) и используется исключительно для запросов к api.anthropic.com из кнопки «Пример» на карточке слова.</p>
+      <p class="section-help">Optional. Stored only on this device (chrome.storage.local, never synced to your other devices) and used only for requests to api.anthropic.com from the “Example” button on a word card.</p>
       <p class="save-hint" id="claude-key-hint"></p>
     </section>
 
     <section class="section">
-      <h2 class="section-label">Словарь</h2>
+      <h2 class="section-label">Dictionary</h2>
       <div class="stat-row">
-        <span>JMdict (японско-английский)</span>
+        <span>JMdict (Japanese–English)</span>
         <span class="count" id="dict-count">…</span>
       </div>
-      <p class="section-help">Хранится на этом устройстве (IndexedDB), поэтому поиск работает без интернета. Источник: EDRDG, лицензия CC BY-SA 4.0.</p>
+      <p class="section-help">Stored on this device (IndexedDB), so lookups work offline. Source: EDRDG, licensed CC BY-SA 4.0.</p>
     </section>
   </div>
 `;
@@ -125,7 +125,7 @@ let hintTimeout: ReturnType<typeof setTimeout> | undefined;
 claudeKeyInput.addEventListener('change', () => {
   const next = claudeKeyInput.value.trim();
   void setClaudeApiKey(next).then(() => {
-    claudeKeyHint.textContent = next ? 'Сохранено.' : 'Ключ удалён — кнопка «Пример» будет недоступна.';
+    claudeKeyHint.textContent = next ? 'Saved.' : 'Key removed — the “Example” button won’t be available.';
     clearTimeout(hintTimeout);
     hintTimeout = setTimeout(() => {
       claudeKeyHint.textContent = '';
@@ -136,7 +136,7 @@ claudeKeyInput.addEventListener('change', () => {
 toggleKeyVisibility.addEventListener('click', () => {
   const showing = claudeKeyInput.type === 'text';
   claudeKeyInput.type = showing ? 'password' : 'text';
-  toggleKeyVisibility.textContent = showing ? 'Показать' : 'Скрыть';
+  toggleKeyVisibility.textContent = showing ? 'Show' : 'Hide';
 });
 
 async function init() {
@@ -151,10 +151,10 @@ async function init() {
 const dictCount = document.querySelector<HTMLSpanElement>('#dict-count')!;
 requestDictionaryCount()
   .then((count) => {
-    dictCount.textContent = count === null ? 'недоступен' : `${count.toLocaleString('ru-RU')} записей`;
+    dictCount.textContent = count === null ? 'unavailable' : `${count.toLocaleString('en-US')} entries`;
   })
   .catch(() => {
-    dictCount.textContent = 'недоступен';
+    dictCount.textContent = 'unavailable';
   });
 
 void init();

@@ -275,7 +275,7 @@ function renderSpeakButton(text: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'speak-btn';
-  button.title = 'Озвучить';
+  button.title = 'Listen';
   button.textContent = '\u{1F50A}'; // 🔊
 
   button.addEventListener('click', (event) => {
@@ -290,9 +290,9 @@ function renderSpeakButton(text: string): HTMLButtonElement {
 function errorMessageFor(result: Exclude<GenerateExamplesResult, { ok: true }>): string {
   switch (result.reason) {
     case 'no-api-key':
-      return 'Добавьте ключ Anthropic API в настройках расширения.';
+      return 'Add an Anthropic API key in the extension’s settings.';
     case 'unreachable':
-      return 'Не удалось связаться с Claude API.';
+      return 'Couldn’t reach the Claude API.';
     case 'rejected':
       return result.message;
   }
@@ -309,10 +309,10 @@ function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamples
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'example-btn';
-  button.textContent = 'Пример';
+  button.textContent = 'Example';
 
   const resetWithError = (message: string) => {
-    button.textContent = 'Пример';
+    button.textContent = 'Example';
     examplesEl.textContent = message;
     setTimeout(() => {
       button.disabled = false;
@@ -335,7 +335,7 @@ function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamples
           resetWithError(errorMessageFor(result));
         }
       })
-      .catch(() => resetWithError('Не удалось связаться с фоновым процессом расширения.'));
+      .catch(() => resetWithError('Couldn’t reach the extension’s background process.'));
   });
 
   return button;

@@ -4,12 +4,12 @@ import { speakJapanese } from '@/utils/tts.ts';
 import { pluralWords } from './practice-view.ts';
 import { contentRoot, escapeHtml, renderErrorBanner } from './view-utils.ts';
 
-/** "Мои слова": every added word, kept until the user deletes it. */
+/** "My words": every added word, kept until the user deletes it. */
 export async function showWordList(isCurrent: () => boolean, onCountChange: (count: number) => void): Promise<void> {
   const loaded = await requestAllSrsCards();
   if (!isCurrent()) return;
   if (loaded === null) {
-    contentRoot().innerHTML = `<div class="card"><div class="empty-state">Не удалось загрузить список слов — попробуйте обновить страницу.</div></div>`;
+    contentRoot().innerHTML = `<div class="card"><div class="empty-state">Couldn’t load your word list — try reloading the page.</div></div>`;
     return;
   }
   let cards: SrsCard[] = loaded;
@@ -20,7 +20,7 @@ export async function showWordList(isCurrent: () => boolean, onCountChange: (cou
     if (cards.length === 0) {
       content.innerHTML = `
         <div class="card">
-          <div class="empty-state">Список пуст. Наведите на слово на странице и нажмите «+ SRS», чтобы добавить его.</div>
+          <div class="empty-state">Your list is empty. Hover over a word on any page and press “+ SRS” to add it.</div>
         </div>
       `;
       return;
@@ -28,7 +28,7 @@ export async function showWordList(isCurrent: () => boolean, onCountChange: (cou
     content.innerHTML = `
       <div class="list-header">
         <span class="progress">${cards.length} ${pluralWords(cards.length)}</span>
-        <a class="reveal-btn" href="#practice">Повторить все</a>
+        <a class="reveal-btn" href="#practice">Practice all</a>
       </div>
       <ul class="word-list">
         ${cards
@@ -40,8 +40,8 @@ export async function showWordList(isCurrent: () => boolean, onCountChange: (cou
               <span class="word-reading">${escapeHtml(card.reading)}</span>
               <div class="word-glosses">${escapeHtml(card.glosses)}</div>
             </div>
-            <button type="button" class="speak-btn" data-action="speak" title="Озвучить">\u{1F50A}</button>
-            <button type="button" class="delete-btn" data-action="delete">Удалить</button>
+            <button type="button" class="speak-btn" data-action="speak" title="Listen">\u{1F50A}</button>
+            <button type="button" class="delete-btn" data-action="delete">Delete</button>
           </li>`,
           )
           .join('')}
@@ -57,16 +57,16 @@ export async function showWordList(isCurrent: () => boolean, onCountChange: (cou
     }
   }
 
-  // Two clicks: the first asks "Точно удалить?", the second deletes - a
+  // Two clicks: the first asks "Delete?", the second deletes - a
   // word and its review history can't be brought back once it's gone.
   async function onDelete(card: SrsCard, button: HTMLButtonElement): Promise<void> {
     if (button.dataset.confirming !== 'true') {
       button.dataset.confirming = 'true';
-      button.textContent = 'Точно удалить?';
+      button.textContent = 'Delete?';
       setTimeout(() => {
         if (!button.isConnected) return;
         button.dataset.confirming = 'false';
-        button.textContent = 'Удалить';
+        button.textContent = 'Delete';
       }, 4000);
       return;
     }
@@ -74,7 +74,7 @@ export async function showWordList(isCurrent: () => boolean, onCountChange: (cou
     const deleted = await requestDeleteSrsCard(card.id);
     if (!deleted) {
       button.disabled = false;
-      renderErrorBanner(`Не удалось удалить «${card.headword}» — попробуйте ещё раз.`);
+      renderErrorBanner(`Couldn’t delete “${card.headword}” — please try again.`);
       return;
     }
     cards = cards.filter((c) => c.id !== card.id);
