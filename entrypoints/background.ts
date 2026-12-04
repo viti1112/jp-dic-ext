@@ -5,7 +5,7 @@ import { generateExampleSentences } from '@/utils/claude.ts';
 import { openDictionaryDB, seedIfEmpty } from '@/utils/dictionary/db.ts';
 import { lookupAtCursor } from '@/utils/dictionary/lookup.ts';
 import { registerMessageHandlers } from '@/utils/messaging.ts';
-import { addCardIfNew, countDueCards, getDueCards, openSrsDB, reviewCardById } from '@/utils/srs/db.ts';
+import { addCardIfNew, countDueCards, deleteCard, getAllCards, getDueCards, openSrsDB, reviewCardById } from '@/utils/srs/db.ts';
 
 export default defineBackground(() => {
   // MV3 service workers must register their event listeners synchronously,
@@ -64,6 +64,8 @@ export default defineBackground(() => {
     getDueSrsCount: async () => countDueCards(await srsReady),
     getDueSrsCards: async (limit) => getDueCards(await srsReady, limit),
     reviewSrsCard: async (cardId, quality) => reviewCardById(await srsReady, cardId, quality),
+    getAllSrsCards: async () => getAllCards(await srsReady),
+    deleteSrsCard: async (cardId) => deleteCard(await srsReady, cardId),
     generateExamples: async (headword, reading, gloss) => {
       const apiKey = await getClaudeApiKey();
       return generateExampleSentences(apiKey, headword, reading, gloss);

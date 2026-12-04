@@ -178,3 +178,22 @@ body {
 .reveal-btn:hover {
   filter: brightness(1.08);
 }
+
+.link-btn {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  background: rgba(52, 97, 234, 0.08);
+}

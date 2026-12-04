@@ -90,3 +90,18 @@ export async function reviewCardById(
   await tx.done;
   return reviewed;
 }
+
+/** Every card, most recently added first - the "Мои слова" list. */
+export async function getAllCards(db: SrsDB): Promise<SrsCard[]> {
+  const cards = await db.getAll('cards');
+  return cards.sort((a, b) => b.id - a.id);
+}
+
+/** Removes a card for good; returns whether it existed. Only ever called on an explicit user action in the word list. */
+export async function deleteCard(db: SrsDB, cardId: number): Promise<boolean> {
+  const tx = db.transaction('cards', 'readwrite');
+  const existing = await tx.store.getKey(cardId);
+  if (existing !== undefined) await tx.store.delete(cardId);
+  await tx.done;
+  return existing !== undefined;
+}
