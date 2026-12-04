@@ -11,15 +11,6 @@ export function contentRoot(): HTMLDivElement {
   return document.querySelector<HTMLDivElement>('#content')!;
 }
 
-/** The headword (+ reading and meaning once revealed) - shared by the scheduled review and free practice. */
-export function flashcardHtml(card: SrsCard, revealed: boolean): string {
-  return `
-    <div class="headword">${escapeHtml(card.headword)} <button type="button" class="speak-btn" data-speak title="Listen">\u{1F50A}</button></div>
-    ${revealed ? `<div class="reading">${escapeHtml(card.reading)}</div>` : ''}
-    ${revealed ? `<div class="glosses">${escapeHtml(card.glosses)}</div>` : ''}
-  `;
-}
-
 /** Wires every `[data-speak]` button inside `root` to read `card` aloud. */
 export function bindSpeak(root: ParentNode, card: SrsCard): void {
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-speak]')) {

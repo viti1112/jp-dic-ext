@@ -2,7 +2,8 @@ import { appendAnkiLog } from '@/utils/anki-log.ts';
 import { addNoteToAnki } from '@/utils/anki.ts';
 import { getClaudeApiKey } from '@/utils/claude-settings.ts';
 import { generateExampleSentences } from '@/utils/claude.ts';
-import { openDictionaryDB, seedIfEmpty } from '@/utils/dictionary/db.ts';
+import { openDictionaryDB, randomEntries, seedIfEmpty } from '@/utils/dictionary/db.ts';
+import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { lookupAtCursor } from '@/utils/dictionary/lookup.ts';
 import { registerMessageHandlers } from '@/utils/messaging.ts';
 import { addCardIfNew, countDueCards, deleteCard, getAllCards, getDueCards, openSrsDB, reviewCardById } from '@/utils/srs/db.ts';
@@ -66,6 +67,8 @@ export default defineBackground(() => {
     reviewSrsCard: async (cardId, quality) => reviewCardById(await srsReady, cardId, quality),
     getAllSrsCards: async () => getAllCards(await srsReady),
     deleteSrsCard: async (cardId) => deleteCard(await srsReady, cardId),
+    getRandomGlosses: async (count) =>
+      (await randomEntries(await dictionaryReady, count)).map((entry) => entryDisplayFields(entry).glosses.join('; ')),
     generateExamples: async (headword, reading, gloss) => {
       const apiKey = await getClaudeApiKey();
       return generateExampleSentences(apiKey, headword, reading, gloss);

@@ -48,6 +48,11 @@ export interface DeleteSrsCardRequestMessage {
   cardId: number;
 }
 
+export interface GetRandomGlossesRequestMessage {
+  type: 'getRandomGlosses';
+  count: number;
+}
+
 export interface GenerateExamplesRequestMessage {
   type: 'generateExamples';
   headword: string;
@@ -65,6 +70,7 @@ export type ExtensionMessage =
   | ReviewSrsCardRequestMessage
   | GetAllSrsCardsRequestMessage
   | DeleteSrsCardRequestMessage
+  | GetRandomGlossesRequestMessage
   | GenerateExamplesRequestMessage;
 
 export interface LookupResponseMessage {
@@ -107,6 +113,10 @@ export interface DeleteSrsCardResponseMessage {
   deleted: boolean;
 }
 
+export interface GetRandomGlossesResponseMessage {
+  glosses: string[];
+}
+
 export interface GenerateExamplesResponseMessage {
   result: GenerateExamplesResult;
 }
@@ -122,6 +132,7 @@ interface MessageHandlers {
   reviewSrsCard: (cardId: number, quality: ReviewQuality) => Promise<SrsCard | null>;
   getAllSrsCards: () => Promise<SrsCard[]>;
   deleteSrsCard: (cardId: number) => Promise<boolean>;
+  getRandomGlosses: (count: number) => Promise<string[]>;
   generateExamples: (headword: string, reading: string, gloss: string) => Promise<GenerateExamplesResult>;
 }
 
@@ -194,6 +205,13 @@ export async function requestDeleteSrsCard(cardId: number): Promise<boolean> {
   const message: DeleteSrsCardRequestMessage = { type: 'deleteSrsCard', cardId };
   const response = (await browser.runtime.sendMessage(message)) as DeleteSrsCardResponseMessage | undefined;
   return response?.deleted ?? false;
+}
+
+/** Meanings of random common dictionary words - wrong answers for multiple choice. Empty (not an error) if the dictionary isn't ready. */
+export async function requestRandomGlosses(count: number): Promise<string[]> {
+  const message: GetRandomGlossesRequestMessage = { type: 'getRandomGlosses', count };
+  const response = (await browser.runtime.sendMessage(message)) as GetRandomGlossesResponseMessage | undefined;
+  return response?.glosses ?? [];
 }
 
 export async function requestGenerateExamples(headword: string, reading: string, gloss: string): Promise<GenerateExamplesResult> {
@@ -271,6 +289,12 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
           .deleteSrsCard(message.cardId)
           .then((deleted) => sendResponse({ deleted } satisfies DeleteSrsCardResponseMessage))
           .catch(() => sendResponse({ deleted: false } satisfies DeleteSrsCardResponseMessage));
+        return true;
+      case 'getRandomGlosses':
+        handlers
+          .getRandomGlosses(message.count)
+          .then((glosses) => sendResponse({ glosses } satisfies GetRandomGlossesResponseMessage))
+          .catch(() => sendResponse({ glosses: [] } satisfies GetRandomGlossesResponseMessage));
         return true;
       case 'generateExamples':
         handlers

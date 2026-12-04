@@ -1,28 +1,32 @@
-import { requestDueSrsCards, requestReviewSrsCard } from '@/utils/messaging.ts';
-import type { ReviewQuality, SrsCard } from '@/utils/srs/types.ts';
-import { bindSpeak, contentRoot, flashcardHtml, renderErrorBanner } from './view-utils.ts';
+import { requestAllSrsCards, requestDueSrsCards, requestRandomGlosses, requestReviewSrsCard } from '@/utils/messaging.ts';
+import type { SrsCard } from '@/utils/srs/types.ts';
+import { clearQuizKeys, renderQuizCard } from './quiz-card.ts';
+import { contentRoot, renderErrorBanner } from './view-utils.ts';
 
 const BATCH_SIZE = 20;
+/** Random dictionary meanings fetched once per session, for wrong answers when the word list is short. */
+export const EXTRA_GLOSSES = 12;
 
-const QUALITY_LABELS: Record<ReviewQuality, string> = {
-  again: 'Again',
-  hard: 'Hard',
-  good: 'Good',
-  easy: 'Easy',
-};
-
-/** The scheduled (SM-2) review of whatever is due now. */
+/**
+ * The scheduled (SM-2) review of whatever is due now, as multiple choice:
+ * a right answer counts as "good", a wrong one as "again" - which also
+ * brings the word back later in this same session.
+ */
 export async function showDueReview(isCurrent: () => boolean): Promise<void> {
-  let queue: SrsCard[] = await requestDueSrsCards(BATCH_SIZE);
-  let revealed = false;
-  let rating = false; // guards against double-submitting a rating for the current card
+  const [due, allCards, extraGlosses] = await Promise.all([
+    requestDueSrsCards(BATCH_SIZE),
+    requestAllSrsCards(),
+    requestRandomGlosses(EXTRA_GLOSSES),
+  ]);
+  let queue: SrsCard[] = due;
+  const everyCard = allCards ?? due;
 
   function render(): void {
     if (!isCurrent()) return; // the user switched tabs while a request was in flight
-    const content = contentRoot();
     const card = queue[0];
     if (!card) {
-      content.innerHTML = `
+      clearQuizKeys();
+      contentRoot().innerHTML = `
         <div class="card">
           <div class="empty-state">All done for today — no more cards are due.</div>
           <div class="button-row">
@@ -33,54 +37,25 @@ export async function showDueReview(isCurrent: () => boolean): Promise<void> {
       `;
       return;
     }
-    content.innerHTML = `
-      <div class="progress">${queue.length} left</div>
-      <div class="card">
-        ${flashcardHtml(card, revealed)}
-        ${
-          revealed
-            ? `<div class="rate-row">${(Object.keys(QUALITY_LABELS) as ReviewQuality[])
-                .map((q) => `<button class="rate-btn" type="button" data-quality="${q}">${QUALITY_LABELS[q]}</button>`)
-                .join('')}</div>`
-            : `<button class="reveal-btn" type="button" id="reveal">Show answer</button>`
-        }
-      </div>
-    `;
-    bindSpeak(content, card);
-    if (!revealed) {
-      content.querySelector<HTMLButtonElement>('#reveal')!.addEventListener('click', () => {
-        revealed = true;
-        render();
-      });
-      return;
-    }
-    const buttons = content.querySelectorAll<HTMLButtonElement>('.rate-btn');
-    for (const button of buttons) {
-      button.addEventListener('click', () => {
-        // Guards both a fast double-click on one button and a click on a
-        // second button before the first's round-trip resolves.
-        if (rating) return;
-        rating = true;
-        for (const b of buttons) b.disabled = true;
-        void rate(card, button.dataset.quality as ReviewQuality, buttons);
-      });
-    }
+    renderQuizCard({
+      card,
+      allCards: everyCard,
+      extraGlosses,
+      progressText: `${queue.length} left`,
+      onDone: (correct) => void rate(card, correct),
+    });
   }
 
-  async function rate(card: SrsCard, quality: ReviewQuality, buttons: NodeListOf<HTMLButtonElement>): Promise<void> {
-    const reviewed = await requestReviewSrsCard(card.id, quality);
-    rating = false;
+  async function rate(card: SrsCard, correct: boolean): Promise<void> {
+    const reviewed = await requestReviewSrsCard(card.id, correct ? 'good' : 'again');
     if (!reviewed) {
-      // Couldn't save: let the user retry instead of silently advancing.
-      for (const button of buttons) button.disabled = false;
+      // Couldn't save: ask the same word again rather than silently skipping it.
+      render();
       renderErrorBanner('Couldn’t save your answer — please try again.');
       return;
     }
     const [, ...rest] = queue;
-    // "Again" brings the word back later in this same session (as well
-    // as tomorrow, per SM-2) instead of it vanishing until then.
-    queue = quality === 'again' ? [...rest, reviewed] : rest;
-    revealed = false;
+    queue = correct ? rest : [...rest, reviewed];
     if (queue.length === 0) queue = await requestDueSrsCards(BATCH_SIZE);
     render();
   }
