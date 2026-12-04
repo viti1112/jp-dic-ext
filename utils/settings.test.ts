@@ -34,6 +34,17 @@ describe('getSettings', () => {
     expect(settings.deckName).toBe(DEFAULT_SETTINGS.deckName); // empty string rejected
     expect(settings.reviewBackend).toBe('anki'); // valid, kept as-is
   });
+
+  it('keeps a valid remembered group id and drops an invalid one', async () => {
+    store.clear();
+    const { getSettings } = await import('./settings.ts');
+    store.set('settings', { srsGroupId: 4 });
+    expect((await getSettings()).srsGroupId).toBe(4);
+    store.set('settings', { srsGroupId: 'x' });
+    expect((await getSettings()).srsGroupId).toBeNull();
+    store.set('settings', { srsGroupId: -1 });
+    expect((await getSettings()).srsGroupId).toBeNull();
+  });
 });
 
 describe('isActivationHeld', () => {

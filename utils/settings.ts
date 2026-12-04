@@ -10,6 +10,8 @@ export interface ExtensionSettings {
   activationMode: ActivationMode;
   deckName: string;
   reviewBackend: ReviewBackend;
+  /** The word group last picked when adding a word (mini-SRS), pre-selected next time; null = no group. */
+  srsGroupId: number | null;
 }
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   // setting themselves. Anki is still one click away on the options page for
   // anyone who already uses it.
   reviewBackend: 'srs',
+  srsGroupId: null,
 };
 
 const STORAGE_KEY = 'settings';
@@ -45,6 +48,7 @@ function sanitize(stored: Partial<ExtensionSettings> | undefined): ExtensionSett
     reviewBackend: REVIEW_BACKENDS.includes(stored?.reviewBackend as ReviewBackend)
       ? (stored!.reviewBackend as ReviewBackend)
       : DEFAULT_SETTINGS.reviewBackend,
+    srsGroupId: Number.isInteger(stored?.srsGroupId) && (stored!.srsGroupId as number) > 0 ? (stored!.srsGroupId as number) : null,
   };
 }
 

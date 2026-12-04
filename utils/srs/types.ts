@@ -10,9 +10,18 @@ export interface SrsCard {
   repetitions: number;
   dueAt: number;
   lastReviewedAt: number | null;
+  /** Ids of the user's word groups this card is in - absent on cards saved before groups existed, which means "none". */
+  groupIds?: number[];
 }
 
 export type NewSrsCard = Omit<SrsCard, 'id'>;
 
 /** Mirrors Anki's four review buttons; mapped to SM-2's 0-5 quality scale in scheduler.ts. */
 export type ReviewQuality = 'again' | 'hard' | 'good' | 'easy';
+
+/** A named, user-made group of words. A word can be in any number of groups. */
+export interface SrsGroup {
+  id: number;
+  name: string;
+  createdAt: number;
+}

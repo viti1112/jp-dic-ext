@@ -433,3 +433,75 @@ test('hovering with no modifier key activates the lookup when activationMode is 
 
   await expect(page.locator('.headword').first()).toHaveText('読む');
 });
+
+test('word groups: create a named group, add a word into it from the popup, remove it from the group, and delete it entirely', async ({
+  context,
+  extensionId,
+  demoUrl,
+}) => {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.click('#backend-segmented button[data-backend="srs"]');
+  await options.waitForTimeout(300);
+  await options.close();
+
+  // Create a group with a name of the user's own; a second one with the same name is refused.
+  const review = await context.newPage();
+  await review.goto(`chrome-extension://${extensionId}/review.html#groups`);
+  await review.fill('.group-name-input', 'Verbs');
+  await review.click('.group-form button[type="submit"]');
+  await expect(review.locator('.group-row')).toHaveCount(1);
+  await expect(review.locator('.group-row .word-headword')).toHaveText('Verbs');
+  await review.fill('.group-name-input', 'verbs');
+  await review.click('.group-form button[type="submit"]');
+  await expect(review.locator('.form-error')).toHaveText('You already have a group with that name.');
+  await expect(review.locator('.group-row')).toHaveCount(1);
+
+  // Add a word straight into the group from the lookup popup.
+  const page = await context.newPage();
+  await page.goto(demoUrl);
+  const target = await locateChar(page, '#text', '読みました');
+  await page.mouse.move(target.x, target.y - 50);
+  await hoverUntilVisible(page, target, 'Shift');
+  await page.keyboard.up('Shift');
+  const addButton = page.locator('.add-btn').first();
+  const box = (await addButton.boundingBox())!;
+  await page.mouse.move(target.x, target.y + 30, { steps: 5 });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
+  await page.locator('.group-select').first().selectOption({ label: 'Verbs' });
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(addButton).toHaveText('✓ Added', { timeout: 10_000 });
+  await page.close();
+
+  // Open the group: the word is in it; removing it from the group keeps it in My words.
+  await review.reload(); // the same URL again would only be a same-page hash jump, keeping the stale count
+  await review.bringToFront();
+  await expect(review.locator('.group-count')).toHaveText('1 word');
+  await review.click('.group-link');
+  await expect(review.locator('.group-title')).toHaveText('Verbs');
+  await expect(review.locator('.word-row')).toHaveCount(1);
+  await expect(review.locator('.word-headword')).toHaveText('読む');
+  await review.click('[data-action="remove"]');
+  await expect(review.locator('.word-row')).toHaveCount(0);
+  await review.click('.tabs a[data-route="words"]');
+  await expect(review.locator('.word-row')).toHaveCount(1);
+  await expect(review.locator('.group-chip')).toHaveCount(0);
+
+  // Put it back from My words, then delete it entirely from inside the group.
+  await review.locator('.add-to-group').selectOption({ label: 'Verbs' });
+  await expect(review.locator('.group-chip')).toHaveText('Verbs');
+  await review.click('.group-chip');
+  await expect(review.locator('.word-row')).toHaveCount(1);
+  await review.click('.word-row [data-action="delete"]');
+  await expect(review.locator('.word-row [data-action="delete"]')).toHaveText('Delete everywhere?');
+  await review.click('.word-row [data-action="delete"]');
+  await expect(review.locator('.word-row')).toHaveCount(0);
+  await review.click('.tabs a[data-route="words"]');
+  await expect(review.locator('.empty-state')).toContainText('Your list is empty');
+
+  // Deleting the group takes two clicks.
+  await review.click('.tabs a[data-route="groups"]');
+  await review.click('[data-action="delete-group"]');
+  await review.click('[data-action="delete-group"]');
+  await expect(review.locator('.group-row')).toHaveCount(0);
+});

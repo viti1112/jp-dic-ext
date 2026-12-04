@@ -6,6 +6,7 @@ import { openDictionaryDB, randomEntries, seedIfEmpty } from '@/utils/dictionary
 import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { lookupAtCursor } from '@/utils/dictionary/lookup.ts';
 import { registerMessageHandlers } from '@/utils/messaging.ts';
+import { runGroupOperation } from '@/utils/srs/group-operations.ts';
 import { addCardIfNew, countDueCards, deleteCard, getAllCards, getDueCards, openSrsDB, reviewCardById } from '@/utils/srs/db.ts';
 
 export default defineBackground(() => {
@@ -61,12 +62,13 @@ export default defineBackground(() => {
       }
       return result;
     },
-    addToSrs: async (card) => addCardIfNew(await srsReady, card),
+    addToSrs: async (card, groupId) => addCardIfNew(await srsReady, card, groupId),
     getDueSrsCount: async () => countDueCards(await srsReady),
     getDueSrsCards: async (limit) => getDueCards(await srsReady, limit),
     reviewSrsCard: async (cardId, quality) => reviewCardById(await srsReady, cardId, quality),
     getAllSrsCards: async () => getAllCards(await srsReady),
     deleteSrsCard: async (cardId) => deleteCard(await srsReady, cardId),
+    srsGroups: async (operation) => runGroupOperation(await srsReady, operation),
     getRandomGlosses: async (count) =>
       (await randomEntries(await dictionaryReady, count)).map((entry) => entryDisplayFields(entry).glosses.join('; ')),
     generateExamples: async (headword, reading, gloss) => {

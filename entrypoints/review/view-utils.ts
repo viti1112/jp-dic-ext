@@ -24,3 +24,36 @@ export function renderErrorBanner(message: string): void {
   banner.textContent = message;
   contentRoot().prepend(banner);
 }
+
+/** The headword, reading and meanings block shared by every word row; `extraHtml` goes under the meanings. */
+export function wordMainHtml(card: SrsCard, extraHtml = ''): string {
+  return `
+    <div class="word-main">
+      <span class="word-headword">${escapeHtml(card.headword)}</span>
+      <span class="word-reading">${escapeHtml(card.reading)}</span>
+      <div class="word-glosses">${escapeHtml(card.glosses)}</div>
+      ${extraHtml}
+    </div>`;
+}
+
+/**
+ * Two-click confirmation for things that can't be undone: the first click
+ * relabels the button to `confirmLabel` for a few seconds, the second one
+ * goes ahead. Returns true when this click is the confirming one.
+ */
+export function confirmSecondClick(button: HTMLButtonElement, confirmLabel: string): boolean {
+  if (button.dataset.confirming === 'true') return true;
+  const label = button.textContent;
+  button.dataset.confirming = 'true';
+  button.textContent = confirmLabel;
+  setTimeout(() => {
+    if (!button.isConnected) return;
+    button.dataset.confirming = 'false';
+    button.textContent = label;
+  }, 4000);
+  return false;
+}
+
+export function loadErrorHtml(what: string): string {
+  return `<div class="card"><div class="empty-state">Couldn’t load ${what} — try reloading the page.</div></div>`;
+}
