@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { shortGloss } from '../utils/srs/quiz.ts';
 import { expect, test } from './fixtures.ts';
 
 test('the popup opens without technical dictionary details', async ({ context, extensionId }) => {
@@ -48,6 +49,24 @@ test('the review page opens without crashing when there are no due cards', async
 
   await expect(page.locator('.brand')).toBeVisible();
 });
+
+/** The answer button holding the right meaning of the word on the current quiz card - read from the extension's own word list, not from the page, which doesn't mark it before answering. */
+async function correctChoice(review: Page) {
+  const headword = (await review.locator('.headword').first().innerText()).trim();
+  const cards = (await review.evaluate(() =>
+    (globalThis as unknown as { chrome: { runtime: { sendMessage(m: unknown): Promise<{ cards: { headword: string; glosses: string }[] }> } } }).chrome.runtime
+      .sendMessage({ type: 'getAllSrsCards' })
+      .then((r) => r.cards),
+  )) as { headword: string; glosses: string }[];
+  const card = cards.find((c) => headword.startsWith(c.headword))!;
+  return review.locator('.choice-btn').filter({ has: review.getByText(shortGloss(card.glosses), { exact: true }) });
+}
+
+/** Any answer button except the right one. */
+async function wrongChoice(review: Page) {
+  const right = await (await correctChoice(review)).getAttribute('data-index');
+  return review.locator(`.choice-btn:not([data-index="${right}"])`).first();
+}
 
 /** Finds the pixel center of the first character at `search` within `selector`'s own (direct) text node, via the Range API - precise rather than guessing coordinates from font metrics. */
 async function locateChar(page: Page, selector: string, search: string): Promise<{ x: number; y: number }> {
@@ -144,10 +163,13 @@ test('pinning a match, adding it to the mini-SRS queue, and reviewing it works e
   await review.goto(`chrome-extension://${extensionId}/review.html`);
   await expect(review.locator('.headword')).toContainText('読む');
 
-  await review.click('#reveal');
-  await expect(review.locator('.reading')).toHaveText('よむ');
-
-  await review.click('.rate-btn[data-quality="good"]');
+  // Multiple choice: the right meaning among wrong ones (random dictionary
+  // words here, since the list has just this one word).
+  await expect(review.locator('.choice-btn')).toHaveCount(4);
+  await (await correctChoice(review)).click();
+  await expect(review.locator('.choice-btn.correct')).toHaveCount(1);
+  await expect(review.locator('.quiz-reading')).toHaveText('よむ');
+  await review.click('#next');
   // A freshly-reviewed card's dueAt moves into the future, so the queue
   // empties rather than looping back to the same card.
   await expect(review.locator('.empty-state')).toBeVisible({ timeout: 10_000 });
@@ -177,13 +199,18 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   const review = await context.newPage();
   await review.goto(`chrome-extension://${extensionId}/review.html`);
 
-  // Scheduled review: "Again" keeps the word in this session...
-  await review.click('#reveal');
-  await review.click('.rate-btn[data-quality="again"]');
+  // Scheduled review: a wrong answer shows the right one and keeps the
+  // word in this session...
+  await (await wrongChoice(review)).click();
+  await expect(review.locator('.choice-btn.wrong')).toHaveCount(1);
+  await expect(review.locator('.choice-btn.correct')).toHaveCount(1);
+  await review.click('#next');
   await expect(review.locator('.headword')).toContainText('読む');
-  // ...and once remembered it leaves today's queue.
-  await review.click('#reveal');
-  await review.click('.rate-btn[data-quality="good"]');
+  // ...and once answered right (keyboard: its number, then Enter) it leaves today's queue.
+  const right = Number(await (await correctChoice(review)).getAttribute('data-index'));
+  await review.keyboard.press(String(right + 1));
+  await expect(review.locator('.choice-btn.correct')).toHaveCount(1);
+  await review.keyboard.press('Enter');
   await expect(review.locator('.empty-state')).toBeVisible();
 
   // It is still in "My words", and can be practised round after round.
@@ -192,8 +219,8 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   await expect(review.locator('.word-headword')).toHaveText('読む');
   await review.click('.list-header .reveal-btn');
   for (let round = 0; round < 2; round++) {
-    await review.click('#reveal');
-    await review.click('.practice-btn[data-remembered="true"]');
+    await (await correctChoice(review)).click();
+    await review.click('#next');
     await expect(review.locator('#again-round')).toBeVisible();
     if (round === 0) await review.click('#again-round');
   }

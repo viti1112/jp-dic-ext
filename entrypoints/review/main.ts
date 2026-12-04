@@ -2,6 +2,7 @@ import './style.css';
 import { requestAllSrsCards } from '@/utils/messaging.ts';
 import { showDueReview } from './due-view.ts';
 import { showPractice } from './practice-view.ts';
+import { clearQuizKeys } from './quiz-card.ts';
 import { showWordList } from './words-view.ts';
 
 type Route = 'due' | 'words' | 'practice';
@@ -40,6 +41,7 @@ function show(): void {
   for (const tab of document.querySelectorAll<HTMLAnchorElement>('.tabs a')) {
     tab.classList.toggle('active', tab.dataset.route === route);
   }
+  clearQuizKeys();
   document.querySelector<HTMLDivElement>('#content')!.innerHTML = '';
   if (route === 'words') void showWordList(isCurrent, setWordsCount);
   else if (route === 'practice') void showPractice(isCurrent);

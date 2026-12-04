@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { lookupExact, openDictionaryDB, seedIfEmpty, type DictionaryDB } from './db.ts';
+import { lookupExact, openDictionaryDB, randomEntries, seedIfEmpty, type DictionaryDB } from './db.ts';
 import type { DictionaryEntry } from './types.ts';
 
 const FIXTURE_ENTRIES: DictionaryEntry[] = [
@@ -144,5 +144,28 @@ describe('lookupExact', () => {
 
   it('returns an empty array for text matching nothing', async () => {
     expect(await lookupExact(db, '存在しない言葉')).toEqual([]);
+  });
+});
+
+describe('randomEntries', () => {
+  beforeEach(async () => {
+    globalThis.fetch = mockFetch(FIXTURE_ENTRIES, 'v1');
+    await seedIfEmpty(db, 'fake://dictionary.json', 'fake://version.json');
+  });
+
+  it('returns distinct entries, no more than asked for', async () => {
+    const entries = await randomEntries(db, 2);
+    expect(entries).toHaveLength(2);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(2);
+  });
+
+  it('never returns more entries than the dictionary has', async () => {
+    expect((await randomEntries(db, 10)).length).toBeLessThanOrEqual(3);
+  });
+
+  it('is empty for an empty dictionary or a count of zero', async () => {
+    const empty = await openDictionaryDB(`test-empty-${Math.random()}`);
+    expect(await randomEntries(empty, 3)).toEqual([]);
+    expect(await randomEntries(db, 0)).toEqual([]);
   });
 });

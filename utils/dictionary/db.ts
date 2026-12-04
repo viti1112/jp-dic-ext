@@ -148,3 +148,33 @@ export async function lookupExact(db: DictionaryDB, text: string): Promise<Dicti
   }
   return results;
 }
+
+/**
+ * Up to `count` random entries, preferring common words (ones with JMdict
+ * priority tags) - wrong answers for the multiple-choice review when the
+ * user's own word list is too short to supply them. Each pick seeks to a
+ * random key between the smallest and largest entry id (a single index
+ * lookup), rather than walking a cursor through ~219k entries.
+ */
+export async function randomEntries(db: DictionaryDB, count: number, random: () => number = Math.random): Promise<DictionaryEntry[]> {
+  if (count <= 0) return [];
+  const store = db.transaction('entries').store;
+  const [first, last] = await Promise.all([store.openKeyCursor(), store.openKeyCursor(null, 'prev')]);
+  if (!first || !last) return [];
+  const minKey = first.key;
+  const maxKey = last.key;
+
+  const picked = new Map<number, DictionaryEntry>();
+  const maxAttempts = count * 8;
+  for (let attempt = 0; attempt < maxAttempts && picked.size < count; attempt++) {
+    const key = minKey + Math.floor(random() * (maxKey - minKey + 1));
+    const cursor = await db.transaction('entries').store.openCursor(IDBKeyRange.lowerBound(key));
+    const entry = cursor?.value;
+    if (!entry || picked.has(entry.id)) continue;
+    // Common words make believable wrong answers; after half the attempts,
+    // take anything so a tiny dictionary (or test fixture) still yields some.
+    if (entry.priority.length === 0 && attempt < maxAttempts / 2) continue;
+    picked.set(entry.id, entry);
+  }
+  return [...picked.values()];
+}

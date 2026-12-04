@@ -1,6 +1,8 @@
-import { requestAllSrsCards } from '@/utils/messaging.ts';
+import { requestAllSrsCards, requestRandomGlosses } from '@/utils/messaging.ts';
 import { answer, isRoundOver, startRound, type PracticeRound } from '@/utils/srs/practice.ts';
-import { bindSpeak, contentRoot, flashcardHtml } from './view-utils.ts';
+import { EXTRA_GLOSSES } from './due-view.ts';
+import { clearQuizKeys, renderQuizCard } from './quiz-card.ts';
+import { contentRoot } from './view-utils.ts';
 
 /** Free practice over every word in the list - repeatable as often as wanted, never touches the SRS schedule. */
 export async function showPractice(isCurrent: () => boolean): Promise<void> {
@@ -19,15 +21,18 @@ export async function showPractice(isCurrent: () => boolean): Promise<void> {
     return;
   }
 
+  const extraGlosses = await requestRandomGlosses(EXTRA_GLOSSES);
+  if (!isCurrent()) return;
   let round: PracticeRound = startRound(cards);
-  let revealed = false;
 
   function render(): void {
-    const content = contentRoot();
+    if (!isCurrent()) return;
     if (isRoundOver(round)) {
+      clearQuizKeys();
+      const content = contentRoot();
       content.innerHTML = `
         <div class="card">
-          <div class="empty-state">Round complete — you remembered all ${round.total} ${pluralWords(round.total)}.</div>
+          <div class="empty-state">Round complete — you got all ${round.total} ${pluralWords(round.total)} right.</div>
           <div class="button-row">
             <button type="button" class="reveal-btn" id="again-round">Go again</button>
             <a class="secondary-btn" href="#words">Back to the list</a>
@@ -36,41 +41,20 @@ export async function showPractice(isCurrent: () => boolean): Promise<void> {
       `;
       content.querySelector<HTMLButtonElement>('#again-round')!.addEventListener('click', () => {
         round = startRound(cards!);
-        revealed = false;
         render();
       });
       return;
     }
-    const card = round.queue[0]!;
-    content.innerHTML = `
-      <div class="progress">${round.remembered} of ${round.total} remembered · free practice, your review schedule isn’t affected</div>
-      <div class="card">
-        ${flashcardHtml(card, revealed)}
-        ${
-          revealed
-            ? `<div class="rate-row">
-                 <button class="practice-btn" type="button" data-remembered="false">Forgot</button>
-                 <button class="practice-btn" type="button" data-remembered="true">Remembered</button>
-               </div>`
-            : `<button class="reveal-btn" type="button" id="reveal">Show answer</button>`
-        }
-      </div>
-    `;
-    bindSpeak(content, card);
-    if (!revealed) {
-      content.querySelector<HTMLButtonElement>('#reveal')!.addEventListener('click', () => {
-        revealed = true;
+    renderQuizCard({
+      card: round.queue[0]!,
+      allCards: cards!,
+      extraGlosses,
+      progressText: `${round.remembered} of ${round.total} right · free practice, your review schedule isn’t affected`,
+      onDone: (correct) => {
+        round = answer(round, correct);
         render();
-      });
-      return;
-    }
-    for (const button of content.querySelectorAll<HTMLButtonElement>('.practice-btn')) {
-      button.addEventListener('click', () => {
-        round = answer(round, button.dataset.remembered === 'true');
-        revealed = false;
-        render();
-      });
-    }
+      },
+    });
   }
 
   render();
