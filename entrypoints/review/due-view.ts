@@ -5,10 +5,10 @@ import { bindSpeak, contentRoot, flashcardHtml, renderErrorBanner } from './view
 const BATCH_SIZE = 20;
 
 const QUALITY_LABELS: Record<ReviewQuality, string> = {
-  again: 'Не помню',
-  hard: 'Трудно',
-  good: 'Хорошо',
-  easy: 'Легко',
+  again: 'Again',
+  hard: 'Hard',
+  good: 'Good',
+  easy: 'Easy',
 };
 
 /** The scheduled (SM-2) review of whatever is due now. */
@@ -24,17 +24,17 @@ export async function showDueReview(isCurrent: () => boolean): Promise<void> {
     if (!card) {
       content.innerHTML = `
         <div class="card">
-          <div class="empty-state">На сегодня всё — новых карточек к повторению нет.</div>
+          <div class="empty-state">All done for today — no more cards are due.</div>
           <div class="button-row">
-            <a class="reveal-btn" href="#practice">Повторить все слова</a>
-            <a class="secondary-btn" href="#words">Мои слова</a>
+            <a class="reveal-btn" href="#practice">Practice all words</a>
+            <a class="secondary-btn" href="#words">My words</a>
           </div>
         </div>
       `;
       return;
     }
     content.innerHTML = `
-      <div class="progress">Осталось: ${queue.length}</div>
+      <div class="progress">${queue.length} left</div>
       <div class="card">
         ${flashcardHtml(card, revealed)}
         ${
@@ -42,7 +42,7 @@ export async function showDueReview(isCurrent: () => boolean): Promise<void> {
             ? `<div class="rate-row">${(Object.keys(QUALITY_LABELS) as ReviewQuality[])
                 .map((q) => `<button class="rate-btn" type="button" data-quality="${q}">${QUALITY_LABELS[q]}</button>`)
                 .join('')}</div>`
-            : `<button class="reveal-btn" type="button" id="reveal">Показать ответ</button>`
+            : `<button class="reveal-btn" type="button" id="reveal">Show answer</button>`
         }
       </div>
     `;
@@ -73,11 +73,11 @@ export async function showDueReview(isCurrent: () => boolean): Promise<void> {
     if (!reviewed) {
       // Couldn't save: let the user retry instead of silently advancing.
       for (const button of buttons) button.disabled = false;
-      renderErrorBanner('Не удалось сохранить оценку — попробуйте ещё раз.');
+      renderErrorBanner('Couldn’t save your answer — please try again.');
       return;
     }
     const [, ...rest] = queue;
-    // "Не помню" brings the word back later in this same session (as well
+    // "Again" brings the word back later in this same session (as well
     // as tomorrow, per SM-2) instead of it vanishing until then.
     queue = quality === 'again' ? [...rest, reviewed] : rest;
     revealed = false;

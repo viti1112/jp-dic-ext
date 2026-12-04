@@ -31,7 +31,7 @@ body {
 
 .page {
   width: 100%;
-  max-width: 480px;
+  max-width: 640px;
   margin: 0 auto;
   padding: 24px;
   text-align: center;
@@ -65,8 +65,8 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  padding: 40px 32px;
-  min-height: 200px;
+  padding: 56px 40px;
+  min-height: 380px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -75,39 +75,46 @@ body {
 }
 
 .headword {
-  font-size: 36px;
+  font-size: 88px;
   font-weight: 600;
+  line-height: 1.15;
 }
 
 .reading {
   color: var(--accent);
-  font-size: 16px;
+  font-size: 26px;
 }
 
 .speak-btn {
   cursor: pointer;
   background: none;
   border: none;
-  font-size: 20px;
+  font-size: 28px;
   vertical-align: middle;
 }
 
+/* The list rows keep a smaller speaker icon than the big flashcard. */
+.word-row .speak-btn {
+  font-size: 20px;
+}
+
 .glosses {
-  margin-top: 12px;
-  font-size: 15px;
+  margin-top: 8px;
+  font-size: 19px;
   color: var(--ink);
 }
 
 .progress {
-  margin: 16px 0 8px;
-  font-size: 13px;
+  margin: 16px 0 10px;
+  font-size: 14px;
   color: var(--muted);
 }
 
 .reveal-btn {
-  margin-top: 20px;
-  padding: 8px 20px;
+  margin-top: 24px;
+  padding: 12px 32px;
   font: inherit;
+  font-size: 16px;
   font-weight: 600;
   background: var(--accent);
   color: var(--accent-ink);
@@ -129,9 +136,9 @@ body {
 
 .rate-btn {
   flex: 1;
-  padding: 10px 4px;
+  padding: 14px 4px;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   color: #fff;
   border: none;
@@ -221,9 +228,9 @@ a.reveal-btn,
 
 .practice-btn {
   flex: 1;
-  padding: 10px 4px;
+  padding: 14px 4px;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: #fff;
   border: none;
@@ -249,6 +256,11 @@ a.reveal-btn,
 .list-header .progress,
 .list-header .reveal-btn {
   margin: 0;
+}
+
+.list-header .reveal-btn {
+  padding: 8px 20px;
+  font-size: 14px;
 }
 
 .word-list {

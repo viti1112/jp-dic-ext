@@ -14,32 +14,32 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <span class="brand-name">KanjiFlow</span>
         <span class="brand-sub">Contextual Japanese Inspector</span>
       </div>
-      <button type="button" class="icon-btn" id="open-options" title="Настройки">⚙</button>
+      <button type="button" class="icon-btn" id="open-options" title="Settings">⚙</button>
     </header>
 
-    <p class="loading-note" id="dict-loading" hidden>Словарь загружается… Это нужно только один раз.</p>
+    <p class="loading-note" id="dict-loading" hidden>Loading the dictionary… This only happens once.</p>
 
     <section class="section" id="anki-section">
       <h2 class="section-label">Anki</h2>
       <div class="status-row">
         <span class="status-dot" id="anki-status-dot"></span>
-        <span id="anki-status-text">проверка…</span>
+        <span id="anki-status-text">checking…</span>
       </div>
     </section>
 
     <section class="section" id="srs-section">
-      <h2 class="section-label">Повторение</h2>
+      <h2 class="section-label">Review</h2>
       <div class="stat-row">
-        <span>К повторению сейчас</span>
+        <span>Due now</span>
         <span class="count" id="srs-due-count">…</span>
       </div>
-      <button type="button" class="reveal-btn" id="start-review">Начать повторение</button>
-      <button type="button" class="link-btn" id="open-words">Мои слова</button>
+      <button type="button" class="reveal-btn" id="start-review">Start review</button>
+      <button type="button" class="link-btn" id="open-words">My words</button>
     </section>
 
 
     <section class="section" id="anki-log-section">
-      <h2 class="section-label">Добавлено в Anki</h2>
+      <h2 class="section-label">Added to Anki</h2>
       <ul class="anki-log" id="anki-log"></ul>
     </section>
   </div>
@@ -77,7 +77,7 @@ openOptionsButton.addEventListener('click', () => {
 
 function renderAnkiLog(entries: { term: string; addedAt: number }[]) {
   if (entries.length === 0) {
-    ankiLogList.innerHTML = `<li class="empty">Пока пусто — нажмите «+ Anki» на карточке слова.</li>`;
+    ankiLogList.innerHTML = `<li class="empty">Nothing yet — press “+ Anki” on a word card.</li>`;
     return;
   }
   ankiLogList.replaceChildren(
@@ -96,11 +96,11 @@ function renderAnkiLog(entries: { term: string; addedAt: number }[]) {
 
 function formatRelativeTime(timestamp: number): string {
   const minutes = Math.round((Date.now() - timestamp) / 60_000);
-  if (minutes < 1) return 'только что';
-  if (minutes < 60) return `${minutes} мин. назад`;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} ч. назад`;
-  return `${Math.round(hours / 24)} дн. назад`;
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
 }
 
 async function init() {
@@ -113,7 +113,7 @@ async function init() {
   if (settings.reviewBackend === 'anki') {
     void pingAnkiConnect().then((connected) => {
       ankiStatusDot.classList.add(connected ? 'connected' : 'disconnected');
-      ankiStatusText.textContent = connected ? 'подключено' : 'не отвечает';
+      ankiStatusText.textContent = connected ? 'connected' : 'not responding';
     });
 
     void getAnkiLog().then(renderAnkiLog);
@@ -130,7 +130,7 @@ async function init() {
     .then((count) => {
       clearTimeout(loadingTimer);
       if (count === null) {
-        dictLoading.textContent = 'Словарь недоступен — попробуйте перезапустить браузер.';
+        dictLoading.textContent = 'The dictionary is unavailable — try restarting the browser.';
         dictLoading.hidden = false;
       } else {
         dictLoading.hidden = true;
@@ -138,12 +138,12 @@ async function init() {
     })
     .catch(() => {
       clearTimeout(loadingTimer);
-      dictLoading.textContent = 'Словарь недоступен — попробуйте перезапустить браузер.';
+      dictLoading.textContent = 'The dictionary is unavailable — try restarting the browser.';
       dictLoading.hidden = false;
     });
 
   void requestDueSrsCount().then((count) => {
-    srsDueCount.textContent = `${count.toLocaleString('ru-RU')}`;
+    srsDueCount.textContent = `${count.toLocaleString('en-US')}`;
   });
 }
 
