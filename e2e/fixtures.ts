@@ -49,6 +49,11 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string; 
     const address = server.address();
     const port = typeof address === 'object' && address ? address.port : 0;
     await use(`http://127.0.0.1:${port}/`);
+    // The browser can still hold a keep-alive connection open here (the
+    // context fixture closes after this one), and server.close() waits for
+    // every open connection - on Windows that hung teardown past the test
+    // timeout. Drop them first so close() resolves right away.
+    server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   },
 });

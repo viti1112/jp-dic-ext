@@ -73,4 +73,42 @@ describe('lookupAtCursor', () => {
   it('returns null when nothing in the text matches anything', async () => {
     await expect(lookupAtCursor(db, 'xyz123', 0)).resolves.toBeNull();
   });
+
+  it('returns null without throwing when cursorIndex is past the end of the text', async () => {
+    await expect(lookupAtCursor(db, '読む', 5)).resolves.toBeNull();
+  });
+
+  it('reports the deinflection reasons of the top-ranked entry, not of whichever candidate matched first', async () => {
+    // よめ is both a plain noun (嫁, no priority tags) and the imperative of
+    // 読む (ichi1). Frequency ranking puts 読む first, so the reasons must be
+    // the imperative chain - not the empty chain of the depth-0 noun match.
+    const extra: DictionaryEntry = {
+      id: 6,
+      kanji: ['嫁'],
+      readings: ['よめ'],
+      priority: [],
+      senses: [{ pos: ['n'], glosses: ['bride'] }],
+    };
+    const homographDb = await openDictionaryDB(`test-lookup-reasons-${Math.random()}`);
+    globalThis.fetch = vi.fn(async () => ({ json: async () => [...FIXTURE_ENTRIES, extra] }) as Response);
+    await seedIfEmpty(homographDb, 'fake://dictionary.json', 'fake://version.json');
+
+    const match = await lookupAtCursor(homographDb, 'よめ', 0);
+    expect(match?.entries.map((e) => e.id)).toEqual([1, 6]);
+    expect(match?.reasons).toEqual(['imperative']);
+  });
+
+  it('looks each distinct dictionary-form candidate up at most once per call', async () => {
+    const getAll = vi.spyOn(IDBIndex.prototype, 'getAll');
+    try {
+      await lookupAtCursor(db, '読みません', 0);
+      const queriedTerms = getAll.mock.calls
+        .filter((_, i) => (getAll.mock.contexts[i] as IDBIndex).name === 'kanji')
+        .map(([term]) => String(term));
+      expect(queriedTerms.length).toBeGreaterThan(0);
+      expect(queriedTerms.length).toBe(new Set(queriedTerms).size);
+    } finally {
+      getAll.mockRestore();
+    }
+  });
 });

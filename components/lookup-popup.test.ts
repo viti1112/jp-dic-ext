@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LookupPopup } from './lookup-popup.ts';
+
+// jsdom marks every dispatched event untrusted; the real guard is covered
+// separately in lookup-popup.trusted.test.ts.
+vi.mock('@/utils/content/trusted-event.ts', () => ({ isTrustedEvent: () => true }));
 import type { LookupMatch } from '@/utils/dictionary/lookup.ts';
 
 const MATCH: LookupMatch = {
@@ -157,6 +161,41 @@ describe('LookupPopup', () => {
     expect(parseInt(container.style.top)).toBe(600 - 150);
 
     vi.unstubAllGlobals();
+  });
+
+  it('show() with an anchor places the popup right under the hovered character, or above it when there is no room below', () => {
+    const popup = new LookupPopup(
+      () => '+ Anki',
+      async () => ({ ok: true }),
+      noExamples,
+    );
+    const container = getPopupElement();
+    Object.defineProperty(container, 'offsetWidth', { value: 360, configurable: true });
+    Object.defineProperty(container, 'offsetHeight', { value: 150, configurable: true });
+    vi.stubGlobal('innerWidth', 800);
+    vi.stubGlobal('innerHeight', 600);
+
+    popup.show(MATCH, 115, 110, { left: 100, top: 100, right: 120, bottom: 120 });
+    expect(parseInt(container.style.left)).toBe(100);
+    expect(parseInt(container.style.top)).toBe(124);
+
+    popup.show(MATCH, 115, 510, { left: 100, top: 500, right: 120, bottom: 520 });
+    expect(parseInt(container.style.top)).toBe(500 - 4 - 150);
+
+    vi.unstubAllGlobals();
+  });
+
+  it('getBounds() is null while hidden and a box while shown', () => {
+    const popup = new LookupPopup(
+      () => '+ Anki',
+      async () => ({ ok: true }),
+      noExamples,
+    );
+    expect(popup.getBounds()).toBeNull();
+    popup.show(MATCH, 0, 0);
+    expect(popup.getBounds()).toEqual(expect.objectContaining({ left: expect.any(Number), bottom: expect.any(Number) }));
+    popup.hide();
+    expect(popup.getBounds()).toBeNull();
   });
 
   it('containsEventTarget() is true for the popup host itself, false for anything else', () => {

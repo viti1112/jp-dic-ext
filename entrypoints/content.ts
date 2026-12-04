@@ -2,7 +2,10 @@ import type { AddCardOutcome } from '@/components/lookup-popup.ts';
 import { LookupPopup } from '@/components/lookup-popup.ts';
 import { basicCardFromEntry } from '@/utils/anki.ts';
 import type { GenerateExamplesResult } from '@/utils/claude.ts';
-import { extractTextRun, isInteractiveElement } from '@/utils/content/text-run.ts';
+import { type Box, isInHoverZone } from '@/utils/content/hover-zone.ts';
+import { characterIndexAtPoint, charRect, extractTextRun, isInteractiveElement } from '@/utils/content/text-run.ts';
+import { createThrottle } from '@/utils/content/throttle.ts';
+import { isTrustedEvent } from '@/utils/content/trusted-event.ts';
 import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { MAX_LOOKUP_LENGTH } from '@/utils/dictionary/lookup.ts';
 import type { LookupMatch } from '@/utils/dictionary/lookup.ts';
@@ -37,6 +40,14 @@ function generateExamplesForEntry(entry: DictionaryEntry): Promise<GenerateExamp
 
 const THROTTLE_MS = 60;
 
+/** The on-screen box of the character at `index`, or null if it has no layout (e.g. a collapsed or zero-size glyph). */
+function anchorBox(node: Text, index: number): Box | null {
+  if (index >= node.length) return null;
+  const rect = charRect(node, index);
+  if (!rect || (rect.width === 0 && rect.height === 0)) return null;
+  return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+}
+
 // `caretRangeFromPoint` is a non-standard Chromium/WebKit API with no
 // Firefox equivalent (Firefox has `caretPositionFromPoint`, a different
 // shape) — this extension's manifest target defaults to chrome-mv3 (see
@@ -61,7 +72,10 @@ export default defineContentScript({
       generateExamplesForEntry,
     );
     let currentMatch: LookupMatch | null = null;
-    let throttled = false;
+    // The box of the character the visible popup was looked up at - with
+    // the popup's own box, it defines the area the cursor can move through
+    // without the popup changing or closing (see isInHoverZone).
+    let currentAnchor: Box | null = null;
     let lastRequestKey = '';
     // Guards against a slower, now-stale lookup response overwriting a
     // newer one if the user moves on before the first one resolves.
@@ -75,33 +89,30 @@ export default defineContentScript({
     function hide() {
       popup.hide();
       currentMatch = null;
+      currentAnchor = null;
       lastRequestKey = '';
       latestRequestId++; // invalidate any lookup still in flight so it can't reopen the popup once it resolves
     }
 
-    document.addEventListener('mousemove', (event) => {
-      if (popup.isPinned()) return; // frozen on the pinned word until Escape
+    function lookUpAt(point: { clientX: number; clientY: number }) {
+      // Re-checked here, not just in the mousemove listener: a trailing
+      // throttled call runs up to THROTTLE_MS later, by which time a click
+      // may already have pinned the popup.
+      if (popup.isPinned()) return;
 
-      if (!isActivationHeld(settings.activationMode, event)) {
-        hide();
-        return;
-      }
-
-      // Throttle before doing any work at all - mousemove can fire far more
-      // often than a lookup is useful, and each skipped tick costs nothing.
-      if (throttled) return;
-      throttled = true;
-      setTimeout(() => {
-        throttled = false;
-      }, THROTTLE_MS);
-
-      const range = document.caretRangeFromPoint(event.clientX, event.clientY);
+      const range = document.caretRangeFromPoint(point.clientX, point.clientY);
       if (!range) {
         hide();
         return;
       }
 
-      const run = extractTextRun(range.startContainer, range.startOffset);
+      const node = range.startContainer;
+      const offset =
+        node.nodeType === Node.TEXT_NODE
+          ? characterIndexAtPoint(node as Text, range.startOffset, point.clientX, point.clientY)
+          : range.startOffset;
+      const run = extractTextRun(node, offset, MAX_LOOKUP_LENGTH);
+      const anchor = node.nodeType === Node.TEXT_NODE && run ? anchorBox(node as Text, offset) : null;
       if (!run) {
         hide();
         return;
@@ -123,7 +134,8 @@ export default defineContentScript({
           if (requestId !== latestRequestId) return; // a newer request has since superseded this one
           currentMatch = match;
           if (match) {
-            popup.show(match, event.clientX, event.clientY);
+            currentAnchor = anchor;
+            popup.show(match, point.clientX, point.clientY, anchor ?? undefined);
           } else {
             hide();
           }
@@ -131,6 +143,36 @@ export default defineContentScript({
         .catch(() => {
           if (requestId === latestRequestId) hide();
         });
+    }
+
+    // Leading + trailing: mousemove can fire far more often than a lookup is
+    // useful, but the position the cursor finally stops at must still be
+    // looked up, even if it arrived mid-window.
+    const throttledLookUp = createThrottle(lookUpAt, THROTTLE_MS);
+
+    // Every listener below ignores untrusted (script-dispatched) events: a
+    // page can synthesize a mousemove/click with shiftKey set, but it must
+    // not be able to drive lookups, pin the popup, or dismiss it.
+    document.addEventListener('mousemove', (event) => {
+      if (!isTrustedEvent(event)) return;
+      if (popup.isPinned()) return; // frozen on the pinned word until Escape
+
+      // On the way from the word into the popup (or already inside it):
+      // leave it exactly as it is, modifier held or not, so its buttons can
+      // be reached and clicked without pinning it first.
+      const popupBounds = popup.getBounds();
+      if (currentAnchor && popupBounds && isInHoverZone(event.clientX, event.clientY, currentAnchor, popupBounds)) {
+        throttledLookUp.cancel();
+        return;
+      }
+
+      if (!isActivationHeld(settings.activationMode, event)) {
+        throttledLookUp.cancel();
+        hide();
+        return;
+      }
+
+      throttledLookUp.call({ clientX: event.clientX, clientY: event.clientY });
     });
 
     // Clicking a matched word pins the popup open so its add-card button
@@ -139,6 +181,7 @@ export default defineContentScript({
     // Never hijacks a click on a link/button/form field the matched text
     // happens to sit inside of - that's a normal page click, not a pin.
     document.addEventListener('click', (event) => {
+      if (!isTrustedEvent(event)) return;
       if (popup.isPinned()) {
         // Clicking anywhere outside the pinned popup dismisses it - the same
         // outcome as Escape, just via the other common way people expect a
@@ -161,6 +204,7 @@ export default defineContentScript({
     });
 
     document.addEventListener('keydown', (event) => {
+      if (!isTrustedEvent(event)) return;
       if (event.key === 'Escape' && popup.isPinned()) {
         popup.unpin();
         currentMatch = null;
