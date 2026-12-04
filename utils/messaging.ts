@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import type { AddToAnkiResult, AnkiCard } from './anki.ts';
 import type { GenerateExamplesResult } from './claude.ts';
 import type { LookupMatch } from './dictionary/lookup.ts';
+import type { CreateGroupResult, GroupWithCount } from './srs/groups.ts';
 import type { NewSrsCard, ReviewQuality, SrsCard } from './srs/types.ts';
 
 export interface LookupRequestMessage {
@@ -22,6 +23,8 @@ export interface GetDictionaryCountRequestMessage {
 export interface AddToSrsRequestMessage {
   type: 'addToSrs';
   card: NewSrsCard;
+  /** Also put the word in this group (whether it's new or already saved). */
+  groupId?: number | null;
 }
 
 export interface GetDueSrsCountRequestMessage {
@@ -53,6 +56,32 @@ export interface GetRandomGlossesRequestMessage {
   count: number;
 }
 
+/** Every word-group operation, as one message type with an `op`. */
+export type SrsGroupOperation =
+  | { op: 'list' }
+  | { op: 'create'; name: string }
+  | { op: 'delete'; groupId: number }
+  | { op: 'cards'; groupId: number }
+  | { op: 'addCard'; cardId: number; groupId: number }
+  | { op: 'removeCard'; cardId: number; groupId: number };
+
+export type SrsGroupRequestMessage = { type: 'srsGroups' } & SrsGroupOperation;
+
+/** What each operation resolves to. */
+export interface SrsGroupResults {
+  list: GroupWithCount[];
+  create: CreateGroupResult;
+  delete: boolean;
+  cards: SrsCard[] | null;
+  addCard: boolean;
+  removeCard: boolean;
+}
+
+export interface SrsGroupResponseMessage {
+  ok: boolean;
+  result?: unknown;
+}
+
 export interface GenerateExamplesRequestMessage {
   type: 'generateExamples';
   headword: string;
@@ -71,6 +100,7 @@ export type ExtensionMessage =
   | GetAllSrsCardsRequestMessage
   | DeleteSrsCardRequestMessage
   | GetRandomGlossesRequestMessage
+  | SrsGroupRequestMessage
   | GenerateExamplesRequestMessage;
 
 export interface LookupResponseMessage {
@@ -126,13 +156,14 @@ interface MessageHandlers {
   lookup: (text: string, cursorIndex: number) => Promise<LookupMatch | null>;
   addToAnki: (card: AnkiCard) => Promise<AddToAnkiResult>;
   getDictionaryCount: () => Promise<number>;
-  addToSrs: (card: NewSrsCard) => Promise<SrsCard>;
+  addToSrs: (card: NewSrsCard, groupId: number | null) => Promise<SrsCard>;
   getDueSrsCount: () => Promise<number>;
   getDueSrsCards: (limit: number) => Promise<SrsCard[]>;
   reviewSrsCard: (cardId: number, quality: ReviewQuality) => Promise<SrsCard | null>;
   getAllSrsCards: () => Promise<SrsCard[]>;
   deleteSrsCard: (cardId: number) => Promise<boolean>;
   getRandomGlosses: (count: number) => Promise<string[]>;
+  srsGroups: <O extends SrsGroupOperation>(operation: O) => Promise<SrsGroupResults[O['op']]>;
   generateExamples: (headword: string, reading: string, gloss: string) => Promise<GenerateExamplesResult>;
 }
 
@@ -168,8 +199,8 @@ export async function requestDictionaryCount(): Promise<number | null> {
 }
 
 /** Throws if the background doesn't answer or the handler failed - unlike Anki, there's no "expected unreachable" outcome for the local mini-SRS database. */
-export async function requestAddToSrs(card: NewSrsCard): Promise<SrsCard> {
-  const message: AddToSrsRequestMessage = { type: 'addToSrs', card };
+export async function requestAddToSrs(card: NewSrsCard, groupId: number | null = null): Promise<SrsCard> {
+  const message: AddToSrsRequestMessage = { type: 'addToSrs', card, groupId };
   const response = (await browser.runtime.sendMessage(message)) as AddToSrsResponseMessage | undefined;
   if (!response?.card) throw new Error(response?.error ?? 'Could not add the card to the review queue.');
   return response.card;
@@ -214,6 +245,14 @@ export async function requestRandomGlosses(count: number): Promise<string[]> {
   return response?.glosses ?? [];
 }
 
+/** Runs a word-group operation in the background; throws if it failed, so callers can show an error. */
+export async function requestSrsGroups<O extends SrsGroupOperation>(operation: O): Promise<SrsGroupResults[O['op']]> {
+  const message = { type: 'srsGroups', ...operation } as SrsGroupRequestMessage;
+  const response = (await browser.runtime.sendMessage(message)) as SrsGroupResponseMessage | undefined;
+  if (!response?.ok) throw new Error('Could not update your word groups.');
+  return response.result as SrsGroupResults[O['op']];
+}
+
 export async function requestGenerateExamples(headword: string, reading: string, gloss: string): Promise<GenerateExamplesResult> {
   const message: GenerateExamplesRequestMessage = { type: 'generateExamples', headword, reading, gloss };
   const response = (await browser.runtime.sendMessage(message)) as GenerateExamplesResponseMessage | undefined;
@@ -244,7 +283,7 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
         return true;
       case 'addToSrs':
         handlers
-          .addToSrs(message.card)
+          .addToSrs(message.card, message.groupId ?? null)
           .then((card) => sendResponse({ card } satisfies AddToSrsResponseMessage))
           .catch((error: unknown) => {
             console.error('addToSrs failed:', error);
@@ -296,6 +335,17 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
           .then((glosses) => sendResponse({ glosses } satisfies GetRandomGlossesResponseMessage))
           .catch(() => sendResponse({ glosses: [] } satisfies GetRandomGlossesResponseMessage));
         return true;
+      case 'srsGroups': {
+        const { type: _type, ...operation } = message;
+        handlers
+          .srsGroups(operation)
+          .then((result) => sendResponse({ ok: true, result } satisfies SrsGroupResponseMessage))
+          .catch((error: unknown) => {
+            console.error('srsGroups failed:', error);
+            sendResponse({ ok: false } satisfies SrsGroupResponseMessage);
+          });
+        return true;
+      }
       case 'generateExamples':
         handlers
           .generateExamples(message.headword, message.reading, message.gloss)

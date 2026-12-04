@@ -101,7 +101,51 @@ describe('LookupPopup', () => {
     expect(button.textContent).toBe('+ Anki');
     button.click();
     await vi.waitFor(() => expect(button.textContent).toBe('✓ Added'));
-    expect(onAdd).toHaveBeenCalledWith(MATCH.entries[0]);
+    expect(onAdd).toHaveBeenCalledWith(MATCH.entries[0], null);
+  });
+
+  it('shows no group picker without groups (or in Anki mode)', () => {
+    const popup = new LookupPopup(() => '+ SRS', async () => ({ ok: true }), noExamples, () => ({ groups: [], selectedId: null, onSelect: () => {} }));
+    popup.show(MATCH, 0, 0);
+    expect(getPopupElement().querySelector('.group-select')).toBeNull();
+    const anki = new LookupPopup(() => '+ Anki', async () => ({ ok: true }), noExamples);
+    anki.show(MATCH, 0, 0);
+    expect(getPopupElement().querySelector('.group-select')).toBeNull();
+  });
+
+  it('offers the groups next to "+ SRS", pre-selects the last one, and adds the word to the picked group', async () => {
+    const onAdd = vi.fn(async () => ({ ok: true }));
+    const onSelect = vi.fn();
+    const groups = [
+      { id: 3, name: 'Animals' },
+      { id: 7, name: 'JLPT N5' },
+    ];
+    const popup = new LookupPopup(() => '+ SRS', onAdd, noExamples, () => ({ groups, selectedId: 7, onSelect }));
+    popup.show(MATCH, 0, 0);
+
+    const select = getPopupElement().querySelector<HTMLSelectElement>('.group-select')!;
+    expect([...select.options].map((o) => o.textContent)).toEqual(['No group', 'Animals', 'JLPT N5']);
+    expect(select.value).toBe('7');
+
+    select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(popup.isPinned()).toBe(true); // choosing a group must not let the popup vanish
+
+    select.value = '3';
+    select.dispatchEvent(new Event('change'));
+    expect(onSelect).toHaveBeenCalledWith(3);
+
+    getPopupElement().querySelector<HTMLButtonElement>('.add-btn')!.click();
+    await vi.waitFor(() => expect(onAdd).toHaveBeenCalledWith(MATCH.entries[0], 3));
+  });
+
+  it('falls back to "No group" when the remembered group no longer exists', () => {
+    const popup = new LookupPopup(() => '+ SRS', async () => ({ ok: true }), noExamples, () => ({
+      groups: [{ id: 3, name: 'Animals' }],
+      selectedId: 99,
+      onSelect: () => {},
+    }));
+    popup.show(MATCH, 0, 0);
+    expect(getPopupElement().querySelector<HTMLSelectElement>('.group-select')!.value).toBe('');
   });
 
   it('clicking the add-card button reflects a failure with the error message as the tooltip', async () => {

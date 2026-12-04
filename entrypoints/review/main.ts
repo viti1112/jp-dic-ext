@@ -1,11 +1,17 @@
 import './style.css';
 import { requestAllSrsCards } from '@/utils/messaging.ts';
 import { showDueReview } from './due-view.ts';
+import { showGroup, showGroups } from './groups-view.ts';
 import { showPractice } from './practice-view.ts';
 import { clearQuizKeys } from './quiz-card.ts';
 import { showWordList } from './words-view.ts';
 
-type Route = 'due' | 'words' | 'practice';
+type Route =
+  | { name: 'due' }
+  | { name: 'words' }
+  | { name: 'groups' }
+  | { name: 'group'; groupId: number }
+  | { name: 'practice'; groupId: number | null };
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
@@ -14,6 +20,7 @@ app.innerHTML = `
     <nav class="tabs">
       <a href="#" data-route="due">Review</a>
       <a href="#words" data-route="words">My words <span class="tab-count" id="words-count"></span></a>
+      <a href="#groups" data-route="groups">Groups</a>
       <a href="#practice" data-route="practice">Practice</a>
     </nav>
     <div id="content"></div>
@@ -25,9 +32,24 @@ function setWordsCount(count: number): void {
   wordsCount.textContent = count > 0 ? String(count) : '';
 }
 
+/** Parses the hash: '', #words, #groups, #group/ID, #practice or #practice/ID. */
 function currentRoute(): Route {
-  const hash = location.hash.replace('#', '');
-  return hash === 'words' || hash === 'practice' ? hash : 'due';
+  const [name, id] = location.hash.replace('#', '').split('/');
+  const groupId = Number(id);
+  const hasGroupId = Number.isInteger(groupId) && groupId > 0;
+  if (name === 'words' || name === 'groups') return { name };
+  if (name === 'group' && hasGroupId) return { name, groupId };
+  if (name === 'practice') return { name, groupId: hasGroupId ? groupId : null };
+  return { name: 'due' };
+}
+
+/** The tab to highlight: a single group lives under Groups. */
+function tabFor(route: Route): string {
+  return route.name === 'group' ? 'groups' : route.name;
+}
+
+function refreshWordsCount(): void {
+  void requestAllSrsCards().then((cards) => setWordsCount(cards?.length ?? 0));
 }
 
 // Each navigation gets a token; a view whose async load finishes after the
@@ -39,15 +61,28 @@ function show(): void {
   const token = ++navigation;
   const isCurrent = () => token === navigation;
   for (const tab of document.querySelectorAll<HTMLAnchorElement>('.tabs a')) {
-    tab.classList.toggle('active', tab.dataset.route === route);
+    tab.classList.toggle('active', tab.dataset.route === tabFor(route));
   }
   clearQuizKeys();
   document.querySelector<HTMLDivElement>('#content')!.innerHTML = '';
-  if (route === 'words') void showWordList(isCurrent, setWordsCount);
-  else if (route === 'practice') void showPractice(isCurrent);
-  else void showDueReview(isCurrent);
+  switch (route.name) {
+    case 'words':
+      void showWordList(isCurrent, setWordsCount);
+      break;
+    case 'groups':
+      void showGroups(isCurrent);
+      break;
+    case 'group':
+      void showGroup(isCurrent, route.groupId, refreshWordsCount);
+      break;
+    case 'practice':
+      void showPractice(isCurrent, route.groupId);
+      break;
+    default:
+      void showDueReview(isCurrent);
+  }
 }
 
 window.addEventListener('hashchange', show);
 show();
-void requestAllSrsCards().then((cards) => setWordsCount(cards?.length ?? 0));
+refreshWordsCount();

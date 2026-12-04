@@ -34,6 +34,20 @@ const POPUP_STYLES = `
   .reading { color: #9ad1ff; margin-left: 6px; font-size: 14px; }
   .sense { flex: 1 0 100%; margin-top: 5px; font-size: 14px; }
   .pos { color: #8ecb8e; font-size: 11px; margin-right: 6px; }
+  .group-select {
+    margin-left: auto;
+    max-width: 120px;
+    pointer-events: auto;
+    cursor: pointer;
+    font: inherit;
+    font-size: 11px;
+    color: #f0f0f0;
+    background: #2b2b2b;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+    padding: 2px 4px;
+  }
+  .group-select + .add-btn { margin-left: 4px; }
   .add-btn {
     margin-left: auto;
     pointer-events: auto;
@@ -84,7 +98,25 @@ export interface AddCardOutcome {
   message?: string;
 }
 
-type AddCardHandler = (entry: DictionaryEntry) => Promise<AddCardOutcome>;
+/** `groupId`: the word group picked next to the add button, or null for none. */
+type AddCardHandler = (entry: DictionaryEntry, groupId: number | null) => Promise<AddCardOutcome>;
+
+/** The word groups offered next to the add button (mini-SRS only); null hides the picker. */
+export interface GroupChoice {
+  groups: readonly { id: number; name: string }[];
+  /** Pre-selected group - the one last picked, so adding several words to one group stays one click each. */
+  selectedId: number | null;
+  onSelect: (groupId: number | null) => void;
+}
+
+interface RenderContext {
+  getButtonLabel: () => string;
+  onAdd: AddCardHandler;
+  onExample: GenerateExamplesHandler;
+  groupChoice: GroupChoice | null;
+  /** Pins the popup - used when the user starts choosing a group, so it can't vanish mid-choice. */
+  pin: () => void;
+}
 type GenerateExamplesHandler = (entry: DictionaryEntry) => Promise<GenerateExamplesResult>;
 
 /**
@@ -104,12 +136,19 @@ export class LookupPopup {
   private readonly getButtonLabel: () => string;
   private readonly onAdd: AddCardHandler;
   private readonly onExample: GenerateExamplesHandler;
+  private readonly getGroupChoice: () => GroupChoice | null;
   private pinned = false;
 
-  constructor(getButtonLabel: () => string, onAdd: AddCardHandler, onExample: GenerateExamplesHandler) {
+  constructor(
+    getButtonLabel: () => string,
+    onAdd: AddCardHandler,
+    onExample: GenerateExamplesHandler,
+    getGroupChoice: () => GroupChoice | null = () => null,
+  ) {
     this.getButtonLabel = getButtonLabel;
     this.onAdd = onAdd;
     this.onExample = onExample;
+    this.getGroupChoice = getGroupChoice;
     this.host = document.createElement('div');
     const shadow = this.host.attachShadow({ mode: 'open' });
 
@@ -146,7 +185,15 @@ export class LookupPopup {
    */
   show(match: LookupMatch, x: number, y: number, anchor?: Box): void {
     if (this.pinned) return;
-    this.container.replaceChildren(...renderMatch(match, this.getButtonLabel, this.onAdd, this.onExample));
+    this.container.replaceChildren(
+      ...renderMatch(match, {
+        getButtonLabel: this.getButtonLabel,
+        onAdd: this.onAdd,
+        onExample: this.onExample,
+        groupChoice: this.getGroupChoice(),
+        pin: () => this.pin(),
+      }),
+    );
     // Render off-screen first to measure the popup's actual size (depends on
     // how much text this particular match has) before clamping x/y to the
     // viewport - otherwise a popup near the right or bottom edge would
@@ -207,23 +254,14 @@ const MAX_SENSES_PER_ENTRY = 2;
  * and add-card button, so its senses are never mistaken for belonging to a
  * different entry.
  */
-function renderMatch(
-  match: LookupMatch,
-  getButtonLabel: () => string,
-  onAdd: AddCardHandler,
-  onExample: GenerateExamplesHandler,
-): Node[] {
-  return match.entries
-    .slice(0, MAX_MATCHED_ENTRIES)
-    .map((entry) => renderEntry(entry, match.matchedText, getButtonLabel, onAdd, onExample));
+function renderMatch(match: LookupMatch, context: RenderContext): Node[] {
+  return match.entries.slice(0, MAX_MATCHED_ENTRIES).map((entry) => renderEntry(entry, match.matchedText, context));
 }
 
 function renderEntry(
   entry: DictionaryEntry,
   matchedText: string,
-  getButtonLabel: () => string,
-  onAdd: AddCardHandler,
-  onExample: GenerateExamplesHandler,
+  { getButtonLabel, onAdd, onExample, groupChoice, pin }: RenderContext,
 ): HTMLDivElement {
   const entryEl = document.createElement('div');
   entryEl.className = 'entry';
@@ -252,7 +290,9 @@ function renderEntry(
   examplesEl.className = 'examples';
   entryEl.append(renderExampleButton(entry, onExample, examplesEl));
 
-  entryEl.append(renderAddButton(entry, getButtonLabel, onAdd));
+  const groupSelect = groupChoice && groupChoice.groups.length > 0 ? renderGroupSelect(groupChoice, pin) : null;
+  if (groupSelect) entryEl.append(groupSelect);
+  entryEl.append(renderAddButton(entry, getButtonLabel, (e) => onAdd(e, groupSelect && groupSelect.value ? Number(groupSelect.value) : null)));
 
   for (const sense of entry.senses.slice(0, MAX_SENSES_PER_ENTRY)) {
     const senseEl = document.createElement('div');
@@ -341,7 +381,46 @@ function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamples
   return button;
 }
 
-function renderAddButton(entry: DictionaryEntry, getButtonLabel: () => string, onAdd: AddCardHandler): HTMLButtonElement {
+/**
+ * "Which group should this word go into?" - shown next to the add button
+ * when the user has groups. Opening it pins the popup: a native dropdown
+ * takes the cursor away from the page, and the popup must still be there
+ * when the user comes back to press the add button.
+ */
+function renderGroupSelect(choice: GroupChoice, pin: () => void): HTMLSelectElement {
+  const select = document.createElement('select');
+  select.className = 'group-select';
+  select.title = 'Add to group';
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = 'No group';
+  select.append(none);
+  for (const group of choice.groups) {
+    const option = document.createElement('option');
+    option.value = String(group.id);
+    option.textContent = group.name;
+    select.append(option);
+  }
+  select.value = choice.selectedId !== null && choice.groups.some((g) => g.id === choice.selectedId) ? String(choice.selectedId) : '';
+  const pinOnTrusted = (event: Event) => {
+    event.stopPropagation(); // never let this count as a click on the page underneath
+    if (isTrustedEvent(event)) pin();
+  };
+  select.addEventListener('mousedown', pinOnTrusted);
+  select.addEventListener('click', (event) => event.stopPropagation());
+  select.addEventListener('focus', pinOnTrusted);
+  select.addEventListener('change', (event) => {
+    if (!isTrustedEvent(event)) return;
+    choice.onSelect(select.value ? Number(select.value) : null);
+  });
+  return select;
+}
+
+function renderAddButton(
+  entry: DictionaryEntry,
+  getButtonLabel: () => string,
+  onAdd: (entry: DictionaryEntry) => Promise<AddCardOutcome>,
+): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'add-btn';
