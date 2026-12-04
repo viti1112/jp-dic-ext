@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addCardIfNew, countDueCards, getDueCards, openSrsDB, reviewCardById, type SrsDB } from './db.ts';
+import { addCardIfNew, countDueCards, deleteCard, getAllCards, getDueCards, openSrsDB, reviewCardById, type SrsDB } from './db.ts';
 import { createCard, reviewCard } from './scheduler.ts';
 
 const NOW = 1_700_000_000_000;
@@ -99,5 +99,40 @@ describe('reviewCardById', () => {
 
     expect(second?.repetitions).toBe(2);
     expect(second?.intervalDays).toBe(6);
+  });
+});
+
+describe('getAllCards', () => {
+  it('returns every card, due or not, newest first', async () => {
+    const read = await addCardIfNew(db, createCard(1, '読む', 'よむ', 'to read', NOW));
+    const write = await addCardIfNew(db, createCard(2, '書く', 'かく', 'to write', NOW));
+    await reviewCardById(db, read.id, 'easy', NOW); // no longer due, but still a word in the list
+    const all = await getAllCards(db);
+    expect(all.map((c) => c.id)).toEqual([write.id, read.id]);
+  });
+
+  it('is empty for a new database', async () => {
+    expect(await getAllCards(db)).toEqual([]);
+  });
+});
+
+describe('deleteCard', () => {
+  it('removes the card from the list and from the due queue', async () => {
+    const card = await addCardIfNew(db, createCard(1, '読む', 'よむ', 'to read', NOW));
+    expect(await deleteCard(db, card.id)).toBe(true);
+    expect(await getAllCards(db)).toEqual([]);
+    expect(await countDueCards(db, NOW)).toBe(0);
+  });
+
+  it('returns false for a card that does not exist, without throwing', async () => {
+    expect(await deleteCard(db, 12345)).toBe(false);
+  });
+
+  it('lets the same word be added again after it was deleted', async () => {
+    const card = await addCardIfNew(db, createCard(1, '読む', 'よむ', 'to read', NOW));
+    await deleteCard(db, card.id);
+    const again = await addCardIfNew(db, createCard(1, '読む', 'よむ', 'to read', NOW));
+    expect(again.id).not.toBe(card.id);
+    expect(await db.count('cards')).toBe(1);
   });
 });

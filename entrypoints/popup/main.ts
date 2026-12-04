@@ -34,6 +34,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <span class="count" id="srs-due-count">…</span>
       </div>
       <button type="button" class="reveal-btn" id="start-review">Начать повторение</button>
+      <button type="button" class="link-btn" id="open-words">Мои слова</button>
     </section>
 
 
@@ -54,6 +55,7 @@ const srsDueCount = document.querySelector<HTMLSpanElement>('#srs-due-count')!;
 const ankiLogList = document.querySelector<HTMLUListElement>('#anki-log')!;
 const startReviewButton = document.querySelector<HTMLButtonElement>('#start-review')!;
 const openOptionsButton = document.querySelector<HTMLButtonElement>('#open-options')!;
+const openWordsButton = document.querySelector<HTMLButtonElement>('#open-words')!;
 
 function setVisibleSection(backend: ReviewBackend) {
   ankiSection.style.display = backend === 'anki' ? '' : 'none';
@@ -63,6 +65,10 @@ function setVisibleSection(backend: ReviewBackend) {
 
 startReviewButton.addEventListener('click', () => {
   void browser.tabs.create({ url: browser.runtime.getURL('/review.html') });
+});
+
+openWordsButton.addEventListener('click', () => {
+  void browser.tabs.create({ url: browser.runtime.getURL('/review.html#words') });
 });
 
 openOptionsButton.addEventListener('click', () => {

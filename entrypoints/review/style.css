@@ -23,9 +23,16 @@ body {
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
+/* #app is the centered body's flex item: without a width of its own it
+   shrinks to fit each tab's content, so the column jumped between tabs. */
+#app {
+  width: 100%;
+}
+
 .page {
   width: 100%;
   max-width: 480px;
+  margin: 0 auto;
   padding: 24px;
   text-align: center;
 }
@@ -151,4 +158,159 @@ body {
 .empty-state {
   color: var(--muted);
   padding: 40px 0;
+}
+
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: -8px 0 20px;
+  padding: 4px;
+  background: #eceef2;
+  border-radius: 9px;
+}
+
+.tabs a {
+  flex: 1;
+  padding: 7px 8px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+}
+
+.tabs a.active {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.tab-count {
+  color: var(--accent);
+}
+
+a.reveal-btn,
+.secondary-btn {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.secondary-btn {
+  margin-top: 20px;
+  padding: 8px 20px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.button-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.practice-btn {
+  flex: 1;
+  padding: 10px 4px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.practice-btn[data-remembered='false'] {
+  background: #e5484d;
+}
+
+.practice-btn[data-remembered='true'] {
+  background: #22a06b;
+}
+
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.list-header .progress,
+.list-header .reveal-btn {
+  margin: 0;
+}
+
+.word-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  text-align: left;
+}
+
+.word-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.word-row:last-child {
+  border-bottom: none;
+}
+
+.word-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.word-headword {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.word-reading {
+  margin-left: 6px;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.word-glosses {
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete-btn {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #c5282d;
+  background: none;
+  border: 1px solid rgba(197, 40, 45, 0.3);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.delete-btn:hover,
+.delete-btn[data-confirming='true'] {
+  color: #fff;
+  background: #e5484d;
+  border-color: #e5484d;
 }

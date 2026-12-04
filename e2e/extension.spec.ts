@@ -153,6 +153,62 @@ test('pinning a match, adding it to the mini-SRS queue, and reviewing it works e
   await expect(review.locator('.empty-state')).toBeVisible({ timeout: 10_000 });
 });
 
+test('the word list keeps reviewed words, repeats them as often as wanted, and deletes on request', async ({ context, extensionId, demoUrl }) => {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.click('#backend-segmented button[data-backend="srs"]');
+  await options.waitForTimeout(300);
+  await options.close();
+
+  const page = await context.newPage();
+  await page.goto(demoUrl);
+  const target = await locateChar(page, '#text', '読みました');
+  await page.mouse.move(target.x, target.y - 50);
+  await hoverUntilVisible(page, target, 'Shift');
+  await page.keyboard.up('Shift');
+  const addButton = page.locator('.add-btn').first();
+  const box = (await addButton.boundingBox())!;
+  await page.mouse.move(target.x, target.y + 30, { steps: 5 });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(addButton).toHaveText('✓ Added', { timeout: 10_000 });
+  await page.close();
+
+  const review = await context.newPage();
+  await review.goto(`chrome-extension://${extensionId}/review.html`);
+
+  // Scheduled review: "Не помню" keeps the word in this session...
+  await review.click('#reveal');
+  await review.click('.rate-btn[data-quality="again"]');
+  await expect(review.locator('.headword')).toContainText('読む');
+  // ...and once remembered it leaves today's queue.
+  await review.click('#reveal');
+  await review.click('.rate-btn[data-quality="good"]');
+  await expect(review.locator('.empty-state')).toBeVisible();
+
+  // It is still in "Мои слова", and can be practised round after round.
+  await review.click('.tabs a[data-route="words"]');
+  await expect(review.locator('.word-row')).toHaveCount(1);
+  await expect(review.locator('.word-headword')).toHaveText('読む');
+  await review.click('.list-header .reveal-btn');
+  for (let round = 0; round < 2; round++) {
+    await review.click('#reveal');
+    await review.click('.practice-btn[data-remembered="true"]');
+    await expect(review.locator('#again-round')).toBeVisible();
+    if (round === 0) await review.click('#again-round');
+  }
+
+  // Deleting asks once more, then removes the word.
+  await review.click('.tabs a[data-route="words"]');
+  const deleteButton = review.locator('.word-row .delete-btn');
+  await deleteButton.click();
+  await expect(deleteButton).toHaveText('Точно удалить?');
+  await deleteButton.click();
+  await expect(review.locator('.word-row')).toHaveCount(0);
+  await review.reload();
+  await expect(review.locator('.word-row')).toHaveCount(0);
+});
+
 test('the "+ Anki" button fails gracefully (not a hang or a crash) when AnkiConnect is unreachable', async ({ context, extensionId, demoUrl }) => {
   // Switch to Anki mode via the real options UI - the default is the
   // mini-SRS (see utils/settings.ts), so this has to be explicit. Nothing

@@ -39,6 +39,15 @@ export interface ReviewSrsCardRequestMessage {
   quality: ReviewQuality;
 }
 
+export interface GetAllSrsCardsRequestMessage {
+  type: 'getAllSrsCards';
+}
+
+export interface DeleteSrsCardRequestMessage {
+  type: 'deleteSrsCard';
+  cardId: number;
+}
+
 export interface GenerateExamplesRequestMessage {
   type: 'generateExamples';
   headword: string;
@@ -54,6 +63,8 @@ export type ExtensionMessage =
   | GetDueSrsCountRequestMessage
   | GetDueSrsCardsRequestMessage
   | ReviewSrsCardRequestMessage
+  | GetAllSrsCardsRequestMessage
+  | DeleteSrsCardRequestMessage
   | GenerateExamplesRequestMessage;
 
 export interface LookupResponseMessage {
@@ -87,6 +98,15 @@ export interface ReviewSrsCardResponseMessage {
   card: SrsCard | null;
 }
 
+export interface GetAllSrsCardsResponseMessage {
+  /** `null` if the handler failed - so the word list can say so instead of looking empty. */
+  cards: SrsCard[] | null;
+}
+
+export interface DeleteSrsCardResponseMessage {
+  deleted: boolean;
+}
+
 export interface GenerateExamplesResponseMessage {
   result: GenerateExamplesResult;
 }
@@ -100,6 +120,8 @@ interface MessageHandlers {
   getDueSrsCount: () => Promise<number>;
   getDueSrsCards: (limit: number) => Promise<SrsCard[]>;
   reviewSrsCard: (cardId: number, quality: ReviewQuality) => Promise<SrsCard | null>;
+  getAllSrsCards: () => Promise<SrsCard[]>;
+  deleteSrsCard: (cardId: number) => Promise<boolean>;
   generateExamples: (headword: string, reading: string, gloss: string) => Promise<GenerateExamplesResult>;
 }
 
@@ -158,6 +180,20 @@ export async function requestReviewSrsCard(cardId: number, quality: ReviewQualit
   const message: ReviewSrsCardRequestMessage = { type: 'reviewSrsCard', cardId, quality };
   const response = (await browser.runtime.sendMessage(message)) as ReviewSrsCardResponseMessage | undefined;
   return response?.card ?? null;
+}
+
+/** Every word in the mini-SRS list, newest first; `null` if it couldn't be read. */
+export async function requestAllSrsCards(): Promise<SrsCard[] | null> {
+  const message: GetAllSrsCardsRequestMessage = { type: 'getAllSrsCards' };
+  const response = (await browser.runtime.sendMessage(message)) as GetAllSrsCardsResponseMessage | undefined;
+  return response?.cards ?? null;
+}
+
+/** True only if the card existed and was deleted. */
+export async function requestDeleteSrsCard(cardId: number): Promise<boolean> {
+  const message: DeleteSrsCardRequestMessage = { type: 'deleteSrsCard', cardId };
+  const response = (await browser.runtime.sendMessage(message)) as DeleteSrsCardResponseMessage | undefined;
+  return response?.deleted ?? false;
 }
 
 export async function requestGenerateExamples(headword: string, reading: string, gloss: string): Promise<GenerateExamplesResult> {
@@ -223,6 +259,18 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
           .reviewSrsCard(message.cardId, message.quality)
           .then((card) => sendResponse({ card } satisfies ReviewSrsCardResponseMessage))
           .catch(() => sendResponse({ card: null } satisfies ReviewSrsCardResponseMessage));
+        return true;
+      case 'getAllSrsCards':
+        handlers
+          .getAllSrsCards()
+          .then((cards) => sendResponse({ cards } satisfies GetAllSrsCardsResponseMessage))
+          .catch(() => sendResponse({ cards: null } satisfies GetAllSrsCardsResponseMessage));
+        return true;
+      case 'deleteSrsCard':
+        handlers
+          .deleteSrsCard(message.cardId)
+          .then((deleted) => sendResponse({ deleted } satisfies DeleteSrsCardResponseMessage))
+          .catch(() => sendResponse({ deleted: false } satisfies DeleteSrsCardResponseMessage));
         return true;
       case 'generateExamples':
         handlers
