@@ -17,13 +17,14 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <button type="button" class="icon-btn" id="open-options" title="Настройки">⚙</button>
     </header>
 
+    <p class="loading-note" id="dict-loading" hidden>Словарь загружается… Это нужно только один раз.</p>
+
     <section class="section" id="anki-section">
-      <h2 class="section-label">AnkiConnect</h2>
+      <h2 class="section-label">Anki</h2>
       <div class="status-row">
         <span class="status-dot" id="anki-status-dot"></span>
         <span id="anki-status-text">проверка…</span>
       </div>
-      <p class="meta-line">127.0.0.1:8765 · модель Basic</p>
     </section>
 
     <section class="section" id="srs-section">
@@ -35,13 +36,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <button type="button" class="reveal-btn" id="start-review">Начать повторение</button>
     </section>
 
-    <section class="section">
-      <h2 class="section-label">Словарь</h2>
-      <div class="stat-row">
-        <span>JMdict · IndexedDB</span>
-        <span class="count" id="dict-count">…</span>
-      </div>
-    </section>
 
     <section class="section" id="anki-log-section">
       <h2 class="section-label">Добавлено в Anki</h2>
@@ -55,7 +49,7 @@ const ankiLogSection = document.querySelector<HTMLDivElement>('#anki-log-section
 const srsSection = document.querySelector<HTMLDivElement>('#srs-section')!;
 const ankiStatusDot = document.querySelector<HTMLSpanElement>('#anki-status-dot')!;
 const ankiStatusText = document.querySelector<HTMLSpanElement>('#anki-status-text')!;
-const dictCount = document.querySelector<HTMLSpanElement>('#dict-count')!;
+const dictLoading = document.querySelector<HTMLParagraphElement>('#dict-loading')!;
 const srsDueCount = document.querySelector<HTMLSpanElement>('#srs-due-count')!;
 const ankiLogList = document.querySelector<HTMLUListElement>('#anki-log')!;
 const startReviewButton = document.querySelector<HTMLButtonElement>('#start-review')!;
@@ -119,9 +113,28 @@ async function init() {
     void getAnkiLog().then(renderAnkiLog);
   }
 
-  void requestDictionaryCount().then((count) => {
-    dictCount.textContent = count === null ? 'недоступно' : `${count.toLocaleString('ru-RU')} записей`;
-  });
+  // Which dictionary and how many entries is a detail for the settings
+  // page; here the user only needs to know when lookups won't work yet -
+  // during the one-time load after install or an update. Shown only if
+  // that takes noticeably long, so it never flickers on a normal open.
+  const loadingTimer = setTimeout(() => {
+    dictLoading.hidden = false;
+  }, 300);
+  void requestDictionaryCount()
+    .then((count) => {
+      clearTimeout(loadingTimer);
+      if (count === null) {
+        dictLoading.textContent = 'Словарь недоступен — попробуйте перезапустить браузер.';
+        dictLoading.hidden = false;
+      } else {
+        dictLoading.hidden = true;
+      }
+    })
+    .catch(() => {
+      clearTimeout(loadingTimer);
+      dictLoading.textContent = 'Словарь недоступен — попробуйте перезапустить браузер.';
+      dictLoading.hidden = false;
+    });
 
   void requestDueSrsCount().then((count) => {
     srsDueCount.textContent = `${count.toLocaleString('ru-RU')}`;

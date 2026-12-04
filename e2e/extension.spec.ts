@@ -1,15 +1,25 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
-test('the popup opens and shows a non-zero dictionary count once seeded', async ({ context, extensionId }) => {
+test('the popup opens without technical dictionary details', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
 
   await expect(page.locator('.brand-name')).toHaveText('KanjiFlow');
+  // Which dictionary is loaded, and how big it is, belongs in the settings.
+  await expect(page.getByText('JMdict')).toHaveCount(0);
+  await expect(page.locator('#dict-count')).toHaveCount(0);
+  // Once seeded, the one-time "loading" note goes away.
+  await expect(page.locator('#dict-loading')).toBeHidden({ timeout: 60_000 });
+});
+
+test('the options page shows a non-zero dictionary count once seeded', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+
   // Seeding ~219k entries from scratch on a brand-new profile can take a while.
   await expect(page.locator('#dict-count')).not.toHaveText('…', { timeout: 60_000 });
-  const dictCountText = await page.locator('#dict-count').textContent();
-  expect(dictCountText).not.toBe('недоступно');
+  await expect(page.locator('#dict-count')).toHaveText(/^[\d\s ]+ записей$/);
 });
 
 test('the options page opens and persists the deck name and Claude API key across a reload', async ({ context, extensionId }) => {

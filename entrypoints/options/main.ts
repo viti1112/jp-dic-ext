@@ -1,6 +1,7 @@
 import './style.css';
 import { getClaudeApiKey, setClaudeApiKey } from '@/utils/claude-settings.ts';
 import type { ActivationMode, ReviewBackend } from '@/utils/settings.ts';
+import { requestDictionaryCount } from '@/utils/messaging.ts';
 import { getSettings, updateSettings } from '@/utils/settings.ts';
 
 const ACTIVATION_LABELS: Record<ActivationMode, string> = {
@@ -55,6 +56,15 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       </div>
       <p class="section-help">Опционально. Хранится только на этом устройстве (chrome.storage.local, не синхронизируется с другими устройствами) и используется исключительно для запросов к api.anthropic.com из кнопки «Пример» на карточке слова.</p>
       <p class="save-hint" id="claude-key-hint"></p>
+    </section>
+
+    <section class="section">
+      <h2 class="section-label">Словарь</h2>
+      <div class="stat-row">
+        <span>JMdict (японско-английский)</span>
+        <span class="count" id="dict-count">…</span>
+      </div>
+      <p class="section-help">Хранится на этом устройстве (IndexedDB), поэтому поиск работает без интернета. Источник: EDRDG, лицензия CC BY-SA 4.0.</p>
     </section>
   </div>
 `;
@@ -137,5 +147,14 @@ async function init() {
   deckInput.value = settings.deckName;
   claudeKeyInput.value = await getClaudeApiKey();
 }
+
+const dictCount = document.querySelector<HTMLSpanElement>('#dict-count')!;
+requestDictionaryCount()
+  .then((count) => {
+    dictCount.textContent = count === null ? 'недоступен' : `${count.toLocaleString('ru-RU')} записей`;
+  })
+  .catch(() => {
+    dictCount.textContent = 'недоступен';
+  });
 
 void init();

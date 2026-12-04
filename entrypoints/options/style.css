@@ -83,6 +83,16 @@ body {
   color: var(--muted);
 }
 
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.stat-row .count {
+  color: var(--muted);
+}
+
 .section-help {
   margin: 6px 0 0;
   font-size: 12px;
