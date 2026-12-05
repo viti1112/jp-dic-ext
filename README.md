@@ -11,6 +11,7 @@ Everything runs locally by default: the dictionary lives in IndexedDB (no networ
 - **Contextual lookup** — Shift+hover (or Alt / always-on, your choice) over any Japanese text, on any page — including text inside iframes, and local `file://` pages once you allow file access for the extension.
 - **Deinflection engine** — a from-scratch rule table covering every godan class, ichidan, suru, the irregular kuru (both 来る and くる spellings), and i-adjectives, with chaining (causative + passive + negative resolves correctly, e.g. 食べさせられない → 食べる).
 - **Longest-match segmentation** — Japanese has no spaces; this tries substrings of decreasing length from the cursor so a short accidental match never wins over a longer conjugated word that's actually there.
+- **Kanji readings** — the popup lists every kanji of the word with its on (Chinese-derived) and kun (native) readings, meanings, stroke count and school grade, and highlights the reading this word actually uses (学校 がっこう → 学 **ガク**, 校 **コウ**; 読む → 読 **よ**む), following compound sound changes like がく → がっ. Words read as a whole (今日 きょう) get no highlight rather than a wrong one.
 - **Homograph frequency ranking** — when multiple entries share a reading (e.g. 橋/箸/端, all はし), they're ranked using JMdict's own frequency tags, and each gets its own clearly-separated card.
 - **Built-in mini-SRS, or Anki export** — click to pin a lookup, then add it to a built-in SM-2 spaced-repetition queue (the default - works right away, nothing to install). If you already use Anki, switch to it on the options page to add cards via [AnkiConnect](https://ankiweb.net/shared/info/2055492159) instead. A dedicated review page has four tabs: **Review** (due cards as multiple choice — pick the right meaning among wrong ones, and a wrong answer brings the word back later in the session), **My words** (every saved word, kept until you delete it), **Groups** (your own named groups of words — pick a group right in the popup when adding a word, open a group to remove words from it, delete them entirely, or practice just that group) and **Practice** (repeat any words as often as you like without touching the review schedule).
 - **Text-to-speech** — hear the reading via the browser's built-in Web Speech API.
@@ -28,6 +29,8 @@ unpacked extension, with nothing left running in a terminal:
 npm install
 npm run fetch:dictionary  # downloads JMdict (cross-platform - works on Windows too)
 npm run build:dictionary
+npm run fetch:kanjidic    # downloads KANJIDIC2 (kanji readings)
+npm run build:kanjidic
 npm run build              # -> .output/chrome-mv3/
 ```
 
@@ -106,6 +109,8 @@ For active development (hot reload on save, instead of the one-time build above)
 npm install
 npm run fetch:dictionary   # downloads JMdict's raw XML (cross-platform, no curl/gunzip needed)
 npm run build:dictionary   # parses it into public/dictionary/jmdict-en.json
+npm run fetch:kanjidic     # downloads KANJIDIC2's raw XML
+npm run build:kanjidic     # parses it into public/dictionary/kanjidic.json (~1.7 MB, ~12.6k kanji)
 npm run dev                # opens Chrome with the extension loaded, rebuilds on save
 ```
 
@@ -129,6 +134,8 @@ See [`CLAUDE.md`](./CLAUDE.md) for a deeper tour of the codebase's structure and
 
 This software uses the JMdict dictionary file. This file is the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/), and is used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html).
 
+Kanji readings and meanings come from the [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) file, also the property of the Electronic Dictionary Research and Development Group and used under the same licence (Creative Commons Attribution-ShareAlike 4.0).
+
 ## License
 
-This project's own code is MIT licensed - see [`LICENSE`](./LICENSE). The JMdict data's own licence is as described above regardless.
+This project's own code is MIT licensed - see [`LICENSE`](./LICENSE). The JMdict and KANJIDIC2 data's own licence is as described above regardless.
