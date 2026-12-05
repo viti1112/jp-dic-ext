@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import type { AddToAnkiResult, AnkiCard } from './anki.ts';
 import type { GenerateExamplesResult } from './claude.ts';
 import type { LookupMatch } from './dictionary/lookup.ts';
+import type { DictionaryEntry } from './dictionary/types.ts';
 import { isAllowedSender, parseMessage } from './message-guard.ts';
 import type { ImportResult, SrsBackup } from './srs/backup.ts';
 import type { CreateGroupResult, GroupWithCount } from './srs/groups.ts';
@@ -51,6 +52,11 @@ export interface GetAllSrsCardsRequestMessage {
 export interface DeleteSrsCardRequestMessage {
   type: 'deleteSrsCard';
   cardId: number;
+}
+
+export interface GetEntryRequestMessage {
+  type: 'getEntry';
+  entryId: number;
 }
 
 export interface GetRandomGlossesRequestMessage {
@@ -121,6 +127,7 @@ export type ExtensionMessage =
   | GetAllSrsCardsRequestMessage
   | DeleteSrsCardRequestMessage
   | GetRandomGlossesRequestMessage
+  | GetEntryRequestMessage
   | SrsGroupRequestMessage
   | GenerateExamplesRequestMessage
   | ExportSrsDataRequestMessage
@@ -170,6 +177,10 @@ export interface GetRandomGlossesResponseMessage {
   glosses: string[];
 }
 
+export interface GetEntryResponseMessage {
+  entry: DictionaryEntry | null;
+}
+
 export interface GenerateExamplesResponseMessage {
   result: GenerateExamplesResult;
 }
@@ -186,6 +197,7 @@ interface MessageHandlers {
   getAllSrsCards: () => Promise<SrsCard[]>;
   deleteSrsCard: (cardId: number) => Promise<boolean>;
   getRandomGlosses: (count: number) => Promise<string[]>;
+  getEntry: (entryId: number) => Promise<DictionaryEntry | null>;
   srsGroups: <O extends SrsGroupOperation>(operation: O) => Promise<SrsGroupResults[O['op']]>;
   generateExamples: (headword: string, reading: string, gloss: string) => Promise<GenerateExamplesResult>;
   exportSrsData: () => Promise<SrsBackup>;
@@ -268,6 +280,13 @@ export async function requestRandomGlosses(count: number): Promise<string[]> {
   const message: GetRandomGlossesRequestMessage = { type: 'getRandomGlosses', count };
   const response = (await browser.runtime.sendMessage(message)) as GetRandomGlossesResponseMessage | undefined;
   return response?.glosses ?? [];
+}
+
+/** The full dictionary entry behind a saved word (all senses and grammar tags); null if it's gone or the dictionary isn't ready. */
+export async function requestEntry(entryId: number): Promise<DictionaryEntry | null> {
+  const message: GetEntryRequestMessage = { type: 'getEntry', entryId };
+  const response = (await browser.runtime.sendMessage(message)) as GetEntryResponseMessage | undefined;
+  return response?.entry ?? null;
 }
 
 /** Runs a word-group operation in the background; throws if it failed, so callers can show an error. */
@@ -386,6 +405,12 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
           .getRandomGlosses(message.count)
           .then((glosses) => sendResponse({ glosses } satisfies GetRandomGlossesResponseMessage))
           .catch(() => sendResponse({ glosses: [] } satisfies GetRandomGlossesResponseMessage));
+        return true;
+      case 'getEntry':
+        handlers
+          .getEntry(message.entryId)
+          .then((entry) => sendResponse({ entry } satisfies GetEntryResponseMessage))
+          .catch(() => sendResponse({ entry: null } satisfies GetEntryResponseMessage));
         return true;
       case 'srsGroups': {
         const { type: _type, ...operation } = message;

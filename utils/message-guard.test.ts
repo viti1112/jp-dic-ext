@@ -43,6 +43,8 @@ describe('parseMessage', () => {
 
   it('only accepts positive integer ids and known review answers', () => {
     expect(parseMessage({ type: 'deleteSrsCard', cardId: 3 })).toEqual({ type: 'deleteSrsCard', cardId: 3 });
+    expect(parseMessage({ type: 'getEntry', entryId: 1358280 })).toEqual({ type: 'getEntry', entryId: 1358280 });
+    expect(parseMessage({ type: 'getEntry', entryId: '1' })).toBeNull();
     expect(parseMessage({ type: 'deleteSrsCard', cardId: 1.5 })).toBeNull();
     expect(parseMessage({ type: 'deleteSrsCard', cardId: '3' })).toBeNull();
     expect(parseMessage({ type: 'reviewSrsCard', cardId: 3, quality: 'good' })).toEqual({ type: 'reviewSrsCard', cardId: 3, quality: 'good' });
@@ -113,6 +115,7 @@ describe('isAllowedSender', () => {
     for (const message of [
       { type: 'deleteSrsCard', cardId: 1 },
       { type: 'getAllSrsCards' },
+      { type: 'getEntry', entryId: 1 },
       { type: 'reviewSrsCard', cardId: 1, quality: 'good' },
       { type: 'srsGroups', op: 'delete', groupId: 1 },
       { type: 'srsGroups', op: 'create', name: 'x' },
