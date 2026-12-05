@@ -5,6 +5,7 @@ import { generateExampleSentences } from '@/utils/claude.ts';
 import { openDictionaryDB, randomEntries, seedIfEmpty } from '@/utils/dictionary/db.ts';
 import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { lookupAtCursor } from '@/utils/dictionary/lookup.ts';
+import { kanjiForEntries, loadKanjiDictionary, type KanjiDictionary } from '@/utils/kanji/store.ts';
 import { registerMessageHandlers } from '@/utils/messaging.ts';
 import { exportSrsData, importSrsData } from '@/utils/srs/backup.ts';
 import { runGroupOperation } from '@/utils/srs/group-operations.ts';
@@ -45,8 +46,25 @@ export default defineBackground(() => {
   dictionaryReady.catch((error: unknown) => console.error('Dictionary failed to load - lookups will be unavailable:', error));
   srsReady.catch((error: unknown) => console.error('SRS database failed to open - mini-SRS features will be unavailable:', error));
 
+  // Kanji readings load on the first lookup, not at startup: most service
+  // worker wake-ups (SRS counts, reviews) never need them. A failed load is
+  // forgotten so the next lookup tries again; until then the popup simply
+  // shows no kanji block.
+  let kanjiReady: Promise<KanjiDictionary> | null = null;
+  function kanjiDictionary(): Promise<KanjiDictionary> {
+    kanjiReady ??= loadKanjiDictionary(browser.runtime.getURL('/dictionary/kanjidic.json')).catch((error: unknown) => {
+      console.error('Kanji readings failed to load - the popup will show words without them:', error);
+      kanjiReady = null;
+      return new Map();
+    });
+    return kanjiReady;
+  }
+
   registerMessageHandlers({
-    lookup: async (text, cursorIndex) => lookupAtCursor(await dictionaryReady, text, cursorIndex),
+    lookup: async (text, cursorIndex) => {
+      const [match, kanji] = await Promise.all([lookupAtCursor(await dictionaryReady, text, cursorIndex), kanjiDictionary()]);
+      return match && { ...match, kanji: kanjiForEntries(match.entries, kanji) };
+    },
     getDictionaryCount: async () => (await dictionaryReady).count('entries'),
     addToAnki: async (card) => {
       const result = await addNoteToAnki(card);

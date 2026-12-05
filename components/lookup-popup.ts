@@ -6,6 +6,7 @@ import type { LookupMatch } from '@/utils/dictionary/lookup.ts';
 import type { Box } from '@/utils/content/hover-zone.ts';
 import { isTrustedEvent } from '@/utils/content/trusted-event.ts';
 import { speakJapanese } from '@/utils/tts.ts';
+import { KANJI_STYLES, renderKanjiBlock } from './kanji-block.ts';
 
 const POPUP_STYLES = `
   :host { all: initial; }
@@ -85,7 +86,7 @@ const POPUP_STYLES = `
   .example-btn:disabled { opacity: 0.6; cursor: default; }
   .examples { flex: 1 0 100%; margin-top: 6px; font-size: 13px; color: #cfcfcf; }
   .examples:empty { display: none; }
-`;
+${KANJI_STYLES}`;
 
 /**
  * Backend-agnostic outcome of "add this entry to whatever review system is
@@ -268,12 +269,12 @@ export function popupShadowMode(openForTests: string | undefined): ShadowRootMod
 }
 
 function renderMatch(match: LookupMatch, context: RenderContext): Node[] {
-  return match.entries.slice(0, MAX_MATCHED_ENTRIES).map((entry) => renderEntry(entry, match.matchedText, context));
+  return match.entries.slice(0, MAX_MATCHED_ENTRIES).map((entry) => renderEntry(entry, match, context));
 }
 
 function renderEntry(
   entry: DictionaryEntry,
-  matchedText: string,
+  { matchedText, kanji }: LookupMatch,
   { getButtonLabel, onAdd, onExample, groupChoice, pin }: RenderContext,
 ): HTMLDivElement {
   const entryEl = document.createElement('div');
@@ -320,6 +321,9 @@ function renderEntry(
     senseEl.append(pos, document.createTextNode(sense.glosses.join('; ')));
     entryEl.append(senseEl);
   }
+
+  const kanjiBlock = renderKanjiBlock(entryHeadword, reading, kanji);
+  if (kanjiBlock) entryEl.append(kanjiBlock);
 
   entryEl.append(examplesEl);
 

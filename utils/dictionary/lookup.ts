@@ -2,6 +2,7 @@ import { deinflect, tagsMatch } from '../deinflect/deinflect.ts';
 import type { DictionaryDB } from './db.ts';
 import { lookupExact } from './db.ts';
 import { sortByFrequency } from './frequency.ts';
+import type { KanjiInfo } from '../kanji/types.ts';
 import type { DictionaryEntry } from './types.ts';
 
 export interface LookupMatch {
@@ -11,6 +12,8 @@ export interface LookupMatch {
   reasons: string[];
   /** Matching dictionary entries, most-common first. */
   entries: DictionaryEntry[];
+  /** On/kun readings and meanings of the headwords' kanji (KANJIDIC2); absent when that data couldn't be loaded. */
+  kanji?: KanjiInfo[];
 }
 
 /** No dictionary form is anywhere near this long; also the window the content script trims text down to before it ever crosses the messaging boundary (see `entrypoints/content.ts`). */

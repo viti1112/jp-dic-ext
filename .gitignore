@@ -44,3 +44,6 @@ demo/video
 *.njsproj
 *.sln
 *.sw?
+
+# Vitest coverage report (npm run test:coverage)
+coverage/
