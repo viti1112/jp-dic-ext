@@ -136,6 +136,10 @@ test('Shift+hover over conjugated text shows the deinflected dictionary entry', 
 
   await expect(page.locator('.headword').first()).toHaveText('読む');
   await expect(page.locator('.reading').first()).toHaveText('よむ');
+  // KANJIDIC2 readings for the headword's kanji, with the one 読む uses highlighted.
+  await expect(page.locator('.kanji-char').first()).toHaveText('読');
+  await expect(page.locator('.kanji-reading.used').first()).toHaveText('よむ');
+  await expect(page.locator('.kanji').first()).toContainText('ドク');
 });
 
 test('pinning a match, adding it to the mini-SRS queue, and reviewing it works end to end', async ({ context, extensionId, demoUrl }) => {

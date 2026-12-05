@@ -306,6 +306,17 @@ describe('LookupPopup', () => {
     vi.useRealTimers();
   });
 
+  it('shows the kanji block with the reading the word uses when the match carries kanji data', () => {
+    new LookupPopup(() => '+ Anki', async () => ({ ok: true }), noExamples).show(
+      { ...MATCH, kanji: [{ literal: '読', on: ['ドク'], kun: ['よ.む'], meanings: ['read'], strokes: 14, grade: 2 }] },
+      10,
+      10,
+    );
+    const container = getPopupElement();
+    expect(container.querySelector('.kanji-char')?.textContent).toBe('読');
+    expect(container.querySelector('.kanji-reading.used')?.textContent).toBe('よむ');
+  });
+
   it('speaking a word calls speechSynthesis with the reading, not the kanji', () => {
     const spoken: { text: string; lang: string }[] = [];
     vi.stubGlobal('speechSynthesis', {
