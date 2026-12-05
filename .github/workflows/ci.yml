@@ -41,14 +41,19 @@ jobs:
           node-version: '26'
           cache: npm
       - run: npm ci
-      - id: jmdict-cache-key
-        run: echo "key=edrdg-raw-$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+      # One cache per file, refreshed monthly: a PR can only restore caches
+      # saved on master (or its own branch), so keeping JMdict's long-standing
+      # key means it isn't re-downloaded from EDRDG's small server every run.
+      - id: raw-cache-key
+        run: echo "month=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
-          path: |
-            data/raw/JMdict_e
-            data/raw/kanjidic2.xml
-          key: ${{ steps.jmdict-cache-key.outputs.key }}
+          path: data/raw/JMdict_e
+          key: jmdict-raw-${{ steps.raw-cache-key.outputs.month }}
+      - uses: actions/cache@v6
+        with:
+          path: data/raw/kanjidic2.xml
+          key: kanjidic-raw-${{ steps.raw-cache-key.outputs.month }}
       - name: Fetch JMdict and KANJIDIC2 and build the dictionary
         run: |
           [ -f data/raw/JMdict_e ] || npm run fetch:dictionary
