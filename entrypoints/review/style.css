@@ -525,3 +525,184 @@ select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---- Word details (#word/ID) ---- */
+
+.word-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.word-link:hover .word-headword,
+.word-link:focus-visible .word-headword {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.word-detail {
+  display: block;
+  min-height: 0;
+  padding: 32px 36px;
+  text-align: left;
+}
+
+.word-detail-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.word-detail .headword {
+  margin: 0;
+  font-size: 56px;
+}
+
+.word-detail .empty-state {
+  text-align: left;
+}
+
+.detail-section {
+  padding: 20px 0 4px;
+}
+
+.detail-section + .detail-section {
+  border-top: 1px solid var(--border);
+}
+
+.detail-section h2 {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.grammar-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.grammar-list dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.grammar-list dd {
+  margin: 0;
+}
+
+.grammar-list dd:first-of-type {
+  font-weight: 600;
+}
+
+.sense-list {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.sense-list li + li {
+  margin-top: 8px;
+}
+
+.sense-list li::marker {
+  color: var(--muted);
+}
+
+.pos-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.pos-chip {
+  padding: 0 7px;
+  font-size: 11px;
+  color: #3f7a3f;
+  background: rgba(63, 122, 63, 0.1);
+  border-radius: 999px;
+}
+
+.forms-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.forms-table th,
+.forms-table td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.forms-table tr:last-child th,
+.forms-table tr:last-child td {
+  border-bottom: none;
+}
+
+.forms-table th {
+  width: 44%;
+  padding-right: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.form-written {
+  font-size: 18px;
+}
+
+.form-reading {
+  margin-left: 10px;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.detail-hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.example-list {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  font-size: 17px;
+}
+
+.example-list li + li {
+  margin-top: 8px;
+}
+
+.example-list:empty {
+  display: none;
+}
+
+/* The grammar line a quiz card reveals with the answer. */
+.quiz-grammar {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  .word-detail {
+    padding: 24px 20px;
+  }
+
+  .forms-table th {
+    width: auto;
+  }
+}
+
+.quiz-details-link {
+  color: var(--accent);
+}

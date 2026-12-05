@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import {
+  requestEntry,
   registerMessageHandlers,
   requestAddToAnki,
   requestAddToSrs,
@@ -43,6 +44,7 @@ function handlers(fail = false) {
     getAllSrsCards: run([SAVED]),
     deleteSrsCard: run(true),
     getRandomGlosses: run(['blue']),
+    getEntry: run({ id: 1, kanji: ['読む'], readings: ['よむ'], priority: [], senses: [{ pos: ['v5m'], glosses: ['to read'] }] }),
     srsGroups: run([]) as never,
     generateExamples: run({ ok: true as const, sentences: ['本を読む。'] }),
     exportSrsData: run(BACKUP),
@@ -73,6 +75,7 @@ describe('round trips through the background', () => {
     expect(await requestAllSrsCards()).toEqual([SAVED]);
     expect(await requestDeleteSrsCard(1)).toBe(true);
     expect(await requestRandomGlosses(5)).toEqual(['blue']);
+    expect(await requestEntry(1)).toMatchObject({ kanji: ['読む'] });
     expect(await requestSrsGroups({ op: 'list' })).toEqual([]);
     expect(await requestGenerateExamples('読む', 'よむ', 'to read')).toEqual({ ok: true, sentences: ['本を読む。'] });
     expect(await requestExportSrsData()).toEqual(BACKUP);
@@ -116,6 +119,7 @@ describe('the background refuses what it shouldn’t do', () => {
     expect(await requestSrsGroups({ op: 'list' })).toEqual([]);
 
     expect(await requestAllSrsCards()).toBeNull();
+    expect(await requestEntry(1)).toBeNull();
     expect(await requestDeleteSrsCard(1)).toBe(false);
     await expect(requestSrsGroups({ op: 'delete', groupId: 1 })).rejects.toThrow();
     expect(await requestExportSrsData()).toBeNull();

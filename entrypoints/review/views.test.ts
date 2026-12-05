@@ -12,7 +12,10 @@ import type { FakeRuntime } from '@/utils/testing/fake-runtime.ts';
 import { showDueReview } from './due-view.ts';
 import { showGroup, showGroups } from './groups-view.ts';
 import { showPractice } from './practice-view.ts';
+import { showWord } from './word-view.ts';
 import { showWordList } from './words-view.ts';
+import type { DictionaryEntry } from '@/utils/dictionary/types.ts';
+import type { GenerateExamplesResult } from '@/utils/claude.ts';
 
 vi.mock('wxt/browser', async () => {
   const { createFakeRuntime } = await import('@/utils/testing/fake-runtime.ts');
@@ -25,10 +28,16 @@ const NOW = Date.now();
 const always = () => true;
 let db: SrsDB;
 let failNext: string | null = null;
+let examplesResult: GenerateExamplesResult = { ok: false, reason: 'no-api-key' };
+const ENTRIES = new Map<number, DictionaryEntry>([
+  [1, { id: 1, kanji: ['読む'], readings: ['よむ'], priority: [], senses: [{ pos: ['v5m', 'vt'], glosses: ['to read'] }, { pos: ['v5m'], glosses: ['to guess', 'to predict'] }] }],
+  [2, { id: 2, kanji: ['水'], readings: ['みず'], priority: [], senses: [{ pos: ['n'], glosses: ['water'] }] }],
+]);
 
 beforeEach(async () => {
   db = await openSrsDB(`test-views-${Math.random()}`);
   failNext = null;
+  examplesResult = { ok: false, reason: 'no-api-key' };
   runtime.listeners.length = 0;
   const maybeFail = <T>(name: string, run: () => Promise<T>): Promise<T> => {
     if (failNext === name) {
@@ -49,7 +58,8 @@ beforeEach(async () => {
     deleteSrsCard: async (cardId) => maybeFail('deleteSrsCard', () => deleteCard(db, cardId)),
     getRandomGlosses: async (count) => ['to swim', 'blue', 'mountain', 'to sleep'].slice(0, count),
     srsGroups: async (operation) => maybeFail('srsGroups', () => runGroupOperation(db, operation)),
-    generateExamples: async () => ({ ok: false, reason: 'no-api-key' }),
+    generateExamples: async () => examplesResult,
+    getEntry: async (entryId) => maybeFail('getEntry', async () => ENTRIES.get(entryId) ?? null),
     exportSrsData: async () => exportSrsData(db),
     importSrsData: async (data) => importSrsData(db, data),
   });
@@ -299,5 +309,83 @@ describe('Scheduled review', () => {
     content().querySelector<HTMLButtonElement>('#next')!.click();
     await vi.waitFor(() => expect(content().textContent).toContain('Couldn’t save your answer'));
     expect(content().querySelector('.headword')!.textContent).toContain('読む');
+  });
+});
+
+describe('One word in depth', () => {
+  it('links each word in My words to its page', async () => {
+    const card = await addWord(1, '読む', 'to read');
+    await showWordList(always, vi.fn());
+    expect(content().querySelector('.word-link')!.getAttribute('href')).toBe(`#word/${card.id}`);
+  });
+
+  it('shows the grammar in plain words, every meaning, and the forms', async () => {
+    const card = await addWord(1, '読む', 'to read');
+    await showWord(always, card.id);
+    const grammar = [...content().querySelectorAll('.grammar-list dd')].map((dd) => dd.textContent);
+    expect(grammar[0]).toBe('Verb');
+    expect(grammar[1]).toMatch(/^Group 1 \(godan\)/);
+    expect(grammar[2]).toMatch(/^Transitive/);
+    expect([...content().querySelectorAll('.sense-glosses')].map((g) => g.textContent)).toEqual(['to read', 'to guess; to predict']);
+    expect(content().querySelector('.pos-chip')!.textContent).toBe('godan verb (む)');
+    expect([...content().querySelectorAll('.sense-list li')].map((li) => li.querySelectorAll('.pos-chip').length)).toEqual([2, 1]); // v5m+vt, then v5m alone
+    const forms = [...content().querySelectorAll('.forms-table tr')].map((tr) => [...tr.querySelectorAll('th, td span')].map((cell) => cell.textContent).join(' '));
+    expect(forms).toContain('Polite (ます) 読みます よみます');
+    expect(forms).toContain('Negative (ない) 読まない よまない');
+  });
+
+  it('has no forms table for a noun', async () => {
+    const card = await addWord(2, '水', 'water');
+    await showWord(always, card.id);
+    expect(content().querySelector('.grammar-list dd')!.textContent).toBe('Noun');
+    expect(content().querySelector('.forms-table')).toBeNull();
+  });
+
+  it('still shows the saved word when the dictionary can’t give details', async () => {
+    const card = await addWord(99, '猫', 'cat');
+    await showWord(always, card.id);
+    expect(content().textContent).toContain('Grammar details aren’t available');
+    expect(content().querySelector('.glosses')!.textContent).toBe('cat');
+  });
+
+  it('says so for a word that was deleted, or when words can’t be loaded', async () => {
+    await showWord(always, 12345);
+    expect(content().textContent).toContain('isn’t in your list any more');
+    failNext = 'getAllSrsCards';
+    await showWord(always, 1);
+    expect(content().textContent).toContain('Couldn’t load this word');
+  });
+
+  it('asks Claude for examples on request, and explains a missing API key', async () => {
+    const card = await addWord(1, '読む', 'to read');
+    await showWord(always, card.id);
+    const button = content().querySelector<HTMLButtonElement>('#examples-btn')!;
+    button.click();
+    await vi.waitFor(() => expect(content().querySelector('#examples-error')!.textContent).toContain('API key'));
+
+    examplesResult = { ok: true, sentences: ['本を読む。', '新聞を読みます。'] };
+    button.click();
+    await vi.waitFor(() => expect(content().querySelectorAll('.example-list li')).toHaveLength(2));
+    expect(content().querySelector('#examples-error')!.textContent).toBe('');
+    expect(button.textContent).toBe('More examples');
+  });
+
+  it('draws nothing if the user already moved on', async () => {
+    const card = await addWord(1, '読む', 'to read');
+    await showWord(() => false, card.id);
+    expect(content().innerHTML).toBe('');
+  });
+
+  it('the quiz reveals what kind of word it is with the answer, linking to its page in a new tab', async () => {
+    const card = await addWord(1, '読む', 'to read');
+    await showDueReview(always);
+    const line = content().querySelector<HTMLElement>('.quiz-grammar')!;
+    expect(line.hidden).toBe(true);
+    await vi.waitFor(() => expect(line.textContent).toContain('Verb · Group 1 (godan)'));
+    content().querySelector<HTMLButtonElement>('.choice-btn')!.click();
+    expect(line.hidden).toBe(false);
+    const link = line.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe(`#word/${card.id}`);
+    expect(link.target).toBe('_blank');
   });
 });
