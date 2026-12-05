@@ -4,6 +4,7 @@ import type { GenerateExamplesResult } from './claude.ts';
 import type { LookupMatch } from './dictionary/lookup.ts';
 import type { DictionaryEntry } from './dictionary/types.ts';
 import type { ExampleSentence } from './examples/types.ts';
+import type { KanjiInfo } from './kanji/types.ts';
 import { isAllowedSender, parseMessage } from './message-guard.ts';
 import type { ImportResult, SrsBackup } from './srs/backup.ts';
 import type { CreateGroupResult, GroupWithCount } from './srs/groups.ts';
@@ -53,6 +54,11 @@ export interface GetAllSrsCardsRequestMessage {
 export interface DeleteSrsCardRequestMessage {
   type: 'deleteSrsCard';
   cardId: number;
+}
+
+export interface GetKanjiRequestMessage {
+  type: 'getKanji';
+  text: string;
 }
 
 export interface GetExamplesRequestMessage {
@@ -136,6 +142,7 @@ export type ExtensionMessage =
   | GetRandomGlossesRequestMessage
   | GetEntryRequestMessage
   | GetExamplesRequestMessage
+  | GetKanjiRequestMessage
   | SrsGroupRequestMessage
   | GenerateExamplesRequestMessage
   | ExportSrsDataRequestMessage
@@ -185,6 +192,10 @@ export interface GetRandomGlossesResponseMessage {
   glosses: string[];
 }
 
+export interface GetKanjiResponseMessage {
+  kanji: KanjiInfo[];
+}
+
 export interface GetExamplesResponseMessage {
   examples: ExampleSentence[];
 }
@@ -211,6 +222,7 @@ interface MessageHandlers {
   getRandomGlosses: (count: number) => Promise<string[]>;
   getEntry: (entryId: number) => Promise<DictionaryEntry | null>;
   getExamples: (entryId: number, limit: number) => Promise<ExampleSentence[]>;
+  getKanji: (text: string) => Promise<KanjiInfo[]>;
   srsGroups: <O extends SrsGroupOperation>(operation: O) => Promise<SrsGroupResults[O['op']]>;
   generateExamples: (headword: string, reading: string, gloss: string) => Promise<GenerateExamplesResult>;
   exportSrsData: () => Promise<SrsBackup>;
@@ -307,6 +319,13 @@ export async function requestExamples(entryId: number, limit: number): Promise<E
   const message: GetExamplesRequestMessage = { type: 'getExamples', entryId, limit };
   const response = (await browser.runtime.sendMessage(message)) as GetExamplesResponseMessage | undefined;
   return response?.examples ?? [];
+}
+
+/** On/kun readings and meanings (KANJIDIC2) of the kanji in `text`; empty if there are none or the data couldn't be loaded. */
+export async function requestKanji(text: string): Promise<KanjiInfo[]> {
+  const message: GetKanjiRequestMessage = { type: 'getKanji', text };
+  const response = (await browser.runtime.sendMessage(message)) as GetKanjiResponseMessage | undefined;
+  return response?.kanji ?? [];
 }
 
 /** Runs a word-group operation in the background; throws if it failed, so callers can show an error. */
@@ -425,6 +444,12 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
           .getRandomGlosses(message.count)
           .then((glosses) => sendResponse({ glosses } satisfies GetRandomGlossesResponseMessage))
           .catch(() => sendResponse({ glosses: [] } satisfies GetRandomGlossesResponseMessage));
+        return true;
+      case 'getKanji':
+        handlers
+          .getKanji(message.text)
+          .then((kanji) => sendResponse({ kanji } satisfies GetKanjiResponseMessage))
+          .catch(() => sendResponse({ kanji: [] } satisfies GetKanjiResponseMessage));
         return true;
       case 'getExamples':
         handlers

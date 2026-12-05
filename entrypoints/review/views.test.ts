@@ -66,6 +66,7 @@ beforeEach(async () => {
     getRandomGlosses: async (count) => ['to swim', 'blue', 'mountain', 'to sleep'].slice(0, count),
     srsGroups: async (operation) => maybeFail('srsGroups', () => runGroupOperation(db, operation)),
     generateExamples: async () => examplesResult,
+    getKanji: async (text) => [...new Set(text)].flatMap((char) => (char === '読' ? [{ literal: '読', on: ['ドク', 'トク'], kun: ['よ.む'], meanings: ['read'], strokes: 14, grade: 2 }] : [])),
     getExamples: async (entryId, limit) => (EXAMPLES.get(entryId) ?? []).slice(0, limit),
     getEntry: async (entryId) => maybeFail('getEntry', async () => ENTRIES.get(entryId) ?? null),
     exportSrsData: async () => exportSrsData(db),
@@ -340,6 +341,22 @@ describe('One word in depth', () => {
     const forms = [...content().querySelectorAll('.forms-table tr')].map((tr) => [...tr.querySelectorAll('th, td span')].map((cell) => cell.textContent).join(' '));
     expect(forms).toContain('Polite (ます) 読みます よみます');
     expect(forms).toContain('Negative (ない) 読まない よまない');
+  });
+
+  it('shows each kanji with its on and kun readings right under the word, the one it uses highlighted', async () => {
+    const card = await addCardIfNew(db, createCard(1, '読む', 'よむ', 'to read', NOW - 1000));
+    await showWord(always, card.id);
+    const section = content().querySelector('.word-detail-head + .detail-section')!;
+    expect(section.querySelector('h2')!.textContent).toBe('Kanji');
+    expect(section.querySelector('.kanji-char')!.textContent).toBe('読');
+    expect([...section.querySelectorAll('.kanji-label')].map((l) => l.textContent)).toEqual(['ON', 'KUN']);
+    expect(section.querySelector('.kanji-reading.used')!.textContent).toBe('よむ');
+  });
+
+  it('has no kanji section for a word without kanji data', async () => {
+    const card = await addWord(2, '水', 'water');
+    await showWord(always, card.id);
+    expect(content().querySelector('#kanji-title')).toBeNull();
   });
 
   it('has no forms table for a noun', async () => {

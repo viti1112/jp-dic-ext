@@ -756,3 +756,65 @@ select:focus-visible {
 .claude-hint {
   margin-top: 6px;
 }
+
+/* Kanji readings on the word page: the popup's kanji block (components/kanji-block.ts), in this page's light theme. */
+.word-detail .kanji-list {
+  display: grid;
+  gap: 10px;
+}
+
+.word-detail .kanji {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.word-detail .kanji-char {
+  min-width: 1.1em;
+  font-size: 44px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.word-detail .kanji-info {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.word-detail .kanji-label {
+  display: inline-block;
+  width: 40px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: help;
+}
+
+.word-detail .kanji-reading + .kanji-reading::before {
+  content: '、';
+  color: var(--muted);
+}
+
+.word-detail .kanji-reading.used {
+  padding: 0 3px;
+  color: var(--accent);
+  font-weight: 700;
+  background: rgba(52, 97, 234, 0.1);
+  border-radius: 4px;
+}
+
+.word-detail .okurigana {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.word-detail .kanji-meta {
+  color: var(--muted);
+  font-size: 13px;
+}

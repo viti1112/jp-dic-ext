@@ -48,6 +48,9 @@ describe('parseMessage', () => {
     expect(parseMessage({ type: 'getExamples', entryId: 5, limit: 1e6 })).toEqual({ type: 'getExamples', entryId: 5, limit: 10 });
     expect(parseMessage({ type: 'getExamples', entryId: 0, limit: 3 })).toBeNull();
     expect(parseMessage({ type: 'getExamples', entryId: 5 })).toBeNull();
+    expect(parseMessage({ type: 'getKanji', text: '読む' })).toEqual({ type: 'getKanji', text: '読む' });
+    expect(parseMessage({ type: 'getKanji', text: '' })).toBeNull();
+    expect(parseMessage({ type: 'getKanji', text: 'x'.repeat(5000) })).toBeNull();
     expect(parseMessage({ type: 'deleteSrsCard', cardId: 1.5 })).toBeNull();
     expect(parseMessage({ type: 'deleteSrsCard', cardId: '3' })).toBeNull();
     expect(parseMessage({ type: 'reviewSrsCard', cardId: 3, quality: 'good' })).toEqual({ type: 'reviewSrsCard', cardId: 3, quality: 'good' });

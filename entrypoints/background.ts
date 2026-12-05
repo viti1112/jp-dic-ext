@@ -6,7 +6,7 @@ import { openDictionaryDB, randomEntries, seedIfEmpty } from '@/utils/dictionary
 import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { lookupAtCursor } from '@/utils/dictionary/lookup.ts';
 import { examplesFor, loadExamples, type ExamplesIndex } from '@/utils/examples/store.ts';
-import { kanjiForEntries, loadKanjiDictionary, type KanjiDictionary } from '@/utils/kanji/store.ts';
+import { kanjiForEntries, kanjiForText, loadKanjiDictionary, type KanjiDictionary } from '@/utils/kanji/store.ts';
 import { registerMessageHandlers } from '@/utils/messaging.ts';
 import { exportSrsData, importSrsData } from '@/utils/srs/backup.ts';
 import { runGroupOperation } from '@/utils/srs/group-operations.ts';
@@ -103,6 +103,7 @@ export default defineBackground(() => {
     srsGroups: async (operation) => runGroupOperation(await srsReady, operation),
     getRandomGlosses: async (count) =>
       (await randomEntries(await dictionaryReady, count)).map((entry) => entryDisplayFields(entry).glosses.join('; ')),
+    getKanji: async (text) => kanjiForText(text, await kanjiDictionary()),
     getExamples: async (entryId, limit) => examplesFor(await exampleSentences(), entryId, limit),
     getEntry: async (entryId) => (await (await dictionaryReady).get('entries', entryId)) ?? null,
     exportSrsData: async () => exportSrsData(await srsReady),
