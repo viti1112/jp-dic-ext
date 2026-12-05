@@ -5,6 +5,7 @@ import { generateExampleSentences } from '@/utils/claude.ts';
 import { openDictionaryDB, randomEntries, seedIfEmpty } from '@/utils/dictionary/db.ts';
 import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { lookupAtCursor } from '@/utils/dictionary/lookup.ts';
+import { examplesFor, loadExamples, type ExamplesIndex } from '@/utils/examples/store.ts';
 import { kanjiForEntries, loadKanjiDictionary, type KanjiDictionary } from '@/utils/kanji/store.ts';
 import { registerMessageHandlers } from '@/utils/messaging.ts';
 import { exportSrsData, importSrsData } from '@/utils/srs/backup.ts';
@@ -60,6 +61,18 @@ export default defineBackground(() => {
     return kanjiReady;
   }
 
+  // Same lazy, retry-after-failure loading for the Tatoeba example sentences
+  // (~5 MB): only a word page or the popup's Example button needs them.
+  let examplesReady: Promise<ExamplesIndex> | null = null;
+  function exampleSentences(): Promise<ExamplesIndex> {
+    examplesReady ??= loadExamples(browser.runtime.getURL('/dictionary/examples.json')).catch((error: unknown) => {
+      console.error('Example sentences failed to load:', error);
+      examplesReady = null;
+      return new Map();
+    });
+    return examplesReady;
+  }
+
   registerMessageHandlers({
     lookup: async (text, cursorIndex) => {
       const [match, kanji] = await Promise.all([lookupAtCursor(await dictionaryReady, text, cursorIndex), kanjiDictionary()]);
@@ -90,6 +103,7 @@ export default defineBackground(() => {
     srsGroups: async (operation) => runGroupOperation(await srsReady, operation),
     getRandomGlosses: async (count) =>
       (await randomEntries(await dictionaryReady, count)).map((entry) => entryDisplayFields(entry).glosses.join('; ')),
+    getExamples: async (entryId, limit) => examplesFor(await exampleSentences(), entryId, limit),
     getEntry: async (entryId) => (await (await dictionaryReady).get('entries', entryId)) ?? null,
     exportSrsData: async () => exportSrsData(await srsReady),
     importSrsData: async (data) => importSrsData(await srsReady, data),

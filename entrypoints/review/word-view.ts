@@ -2,7 +2,9 @@ import type { GenerateExamplesResult } from '@/utils/claude.ts';
 import type { DictionaryEntry } from '@/utils/dictionary/types.ts';
 import { conjugate, type Conjugation } from '@/utils/grammar/conjugate.ts';
 import { grammarSummary, posLabel } from '@/utils/grammar/pos.ts';
-import { requestAllSrsCards, requestEntry, requestGenerateExamples } from '@/utils/messaging.ts';
+import { splitAroundForm } from '@/utils/examples/store.ts';
+import type { ExampleSentence } from '@/utils/examples/types.ts';
+import { requestAllSrsCards, requestEntry, requestExamples, requestGenerateExamples } from '@/utils/messaging.ts';
 import type { SrsCard } from '@/utils/srs/types.ts';
 import { bindSpeak, contentRoot, escapeHtml, loadErrorHtml } from './view-utils.ts';
 
@@ -71,14 +73,39 @@ function formsHtml({ base, forms }: Conjugation): string {
     </section>`;
 }
 
-const EXAMPLES_SECTION = `
+/** How many Tatoeba sentences the word page asks for. */
+const WORD_PAGE_EXAMPLES = 10;
+
+function tatoebaHtml(sentence: ExampleSentence, entry: DictionaryEntry | null): string {
+  const { before, word, after } = splitAroundForm(sentence);
+  const sense = entry && entry.senses.length > 1 ? entry.senses[sentence.senseIndex] : undefined;
+  return `
+    <li class="tatoeba-example">
+      <div class="example-ja" lang="ja">${escapeHtml(before)}${word ? `<mark>${escapeHtml(word)}</mark>` : ''}${escapeHtml(after)}</div>
+      <div class="example-en">${escapeHtml(sentence.english)}</div>
+      <div class="example-meta">
+        ${sense ? `<span class="example-sense">meaning ${sentence.senseIndex + 1}: ${escapeHtml(sense.glosses[0] ?? '')}</span>` : ''}
+        <a href="https://tatoeba.org/en/sentences/show/${sentence.tatoebaId}" target="_blank" rel="noopener noreferrer">Tatoeba #${sentence.tatoebaId}</a>
+      </div>
+    </li>`;
+}
+
+function examplesSectionHtml(sentences: readonly ExampleSentence[], entry: DictionaryEntry | null): string {
+  return `
   <section class="detail-section" aria-labelledby="examples-title">
     <h2 id="examples-title">Examples</h2>
-    <p class="detail-hint">Example sentences are written by Claude, using your Anthropic API key from Settings.</p>
-    <button type="button" class="secondary-btn" id="examples-btn">Show example sentences</button>
+    ${
+      sentences.length > 0
+        ? `<ul class="tatoeba-list">${sentences.map((sentence) => tatoebaHtml(sentence, entry)).join('')}</ul>
+           <p class="detail-hint">Sentences from the <a href="https://tatoeba.org/" target="_blank" rel="noopener noreferrer">Tatoeba</a> project (CC BY 2.0 FR), via JMdict.</p>`
+        : `<p class="detail-hint">Tatoeba has no example sentences for this word yet.</p>`
+    }
+    <button type="button" class="secondary-btn" id="examples-btn">Ask Claude for more</button>
+    <p class="detail-hint claude-hint">Claude writes new sentences on request — this needs your Anthropic API key in Settings.</p>
     <ul class="example-list" lang="ja" aria-live="polite"></ul>
     <div class="form-error" role="alert" id="examples-error"></div>
   </section>`;
+}
 
 function examplesError(result: Exclude<GenerateExamplesResult, { ok: true }>): string {
   switch (result.reason) {
@@ -103,10 +130,10 @@ function bindExamples(root: HTMLElement, card: SrsCard): void {
     if (!root.isConnected) return;
     if (result.ok) {
       list.innerHTML = result.sentences.map((sentence) => `<li>${escapeHtml(sentence)}</li>`).join('');
-      button.textContent = 'More examples';
+      button.textContent = 'Ask Claude for more';
     } else {
       error.textContent = examplesError(result);
-      button.textContent = 'Show example sentences';
+      button.textContent = 'Ask Claude for more';
     }
     button.disabled = false;
   });
@@ -129,7 +156,7 @@ export async function showWord(isCurrent: () => boolean, cardId: number): Promis
       </div>`;
     return;
   }
-  const entry = await requestEntry(card.entryId);
+  const [entry, sentences] = await Promise.all([requestEntry(card.entryId), requestExamples(card.entryId, WORD_PAGE_EXAMPLES)]);
   if (!isCurrent()) return;
   const conjugation = entry && conjugate(entry);
 
@@ -150,7 +177,7 @@ export async function showWord(isCurrent: () => boolean, cardId: number): Promis
           : `<div class="glosses">${escapeHtml(card.glosses)}</div>
              <div class="empty-state">Grammar details aren’t available right now — the dictionary may still be loading. Try again in a minute.</div>`
       }
-      ${EXAMPLES_SECTION}
+      ${examplesSectionHtml(sentences, entry)}
     </article>`;
   bindSpeak(content, card);
   bindExamples(content, card);

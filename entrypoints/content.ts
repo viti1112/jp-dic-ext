@@ -1,7 +1,6 @@
 import type { AddCardOutcome } from '@/components/lookup-popup.ts';
-import { LookupPopup } from '@/components/lookup-popup.ts';
+import { LookupPopup, type PopupExamples } from '@/components/lookup-popup.ts';
 import { basicCardFromEntry } from '@/utils/anki.ts';
-import type { GenerateExamplesResult } from '@/utils/claude.ts';
 import { type Box, isInHoverZone } from '@/utils/content/hover-zone.ts';
 import { characterIndexAtPoint, charRect, extractTextRun, isInteractiveElement } from '@/utils/content/text-run.ts';
 import { createThrottle } from '@/utils/content/throttle.ts';
@@ -10,7 +9,7 @@ import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import { MAX_LOOKUP_LENGTH } from '@/utils/dictionary/lookup.ts';
 import type { LookupMatch } from '@/utils/dictionary/lookup.ts';
 import type { DictionaryEntry } from '@/utils/dictionary/types.ts';
-import { requestAddToAnki, requestAddToSrs, requestGenerateExamples, requestLookup, requestSrsGroups } from '@/utils/messaging.ts';
+import { requestAddToAnki, requestAddToSrs, requestExamples, requestGenerateExamples, requestLookup, requestSrsGroups } from '@/utils/messaging.ts';
 import { getSettings, isActivationHeld, onSettingsChanged, updateSettings } from '@/utils/settings.ts';
 import { createCard } from '@/utils/srs/scheduler.ts';
 
@@ -33,10 +32,16 @@ async function addEntryViaSrs(entry: DictionaryEntry, groupId: number | null): P
   }
 }
 
-function generateExamplesForEntry(entry: DictionaryEntry): Promise<GenerateExamplesResult> {
+/** Tatoeba's sentences when it has some (offline, no API key needed); otherwise Claude writes a couple. */
+async function examplesForEntry(entry: DictionaryEntry): Promise<PopupExamples> {
+  const tatoeba = await requestExamples(entry.id, POPUP_EXAMPLES).catch(() => []);
+  if (tatoeba.length > 0) return { ok: true, source: 'tatoeba', sentences: tatoeba };
   const { headword, reading, glosses } = entryDisplayFields(entry);
   return requestGenerateExamples(headword, reading, glosses[0] ?? '');
 }
+
+/** The popup is small: two sentences, the word page shows the rest. */
+const POPUP_EXAMPLES = 2;
 
 const THROTTLE_MS = 60;
 
@@ -103,7 +108,7 @@ export default defineContentScript({
       () => (settings.reviewBackend === 'anki' ? '+ Anki' : '+ SRS'),
       (entry, groupId) =>
         settings.reviewBackend === 'anki' ? addEntryViaAnki(entry, settings.deckName) : addEntryViaSrs(entry, groupId),
-      generateExamplesForEntry,
+      examplesForEntry,
       () =>
         settings.reviewBackend === 'srs'
           ? {

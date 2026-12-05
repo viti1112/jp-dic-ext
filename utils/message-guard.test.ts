@@ -45,6 +45,9 @@ describe('parseMessage', () => {
     expect(parseMessage({ type: 'deleteSrsCard', cardId: 3 })).toEqual({ type: 'deleteSrsCard', cardId: 3 });
     expect(parseMessage({ type: 'getEntry', entryId: 1358280 })).toEqual({ type: 'getEntry', entryId: 1358280 });
     expect(parseMessage({ type: 'getEntry', entryId: '1' })).toBeNull();
+    expect(parseMessage({ type: 'getExamples', entryId: 5, limit: 1e6 })).toEqual({ type: 'getExamples', entryId: 5, limit: 10 });
+    expect(parseMessage({ type: 'getExamples', entryId: 0, limit: 3 })).toBeNull();
+    expect(parseMessage({ type: 'getExamples', entryId: 5 })).toBeNull();
     expect(parseMessage({ type: 'deleteSrsCard', cardId: 1.5 })).toBeNull();
     expect(parseMessage({ type: 'deleteSrsCard', cardId: '3' })).toBeNull();
     expect(parseMessage({ type: 'reviewSrsCard', cardId: 3, quality: 'good' })).toEqual({ type: 'reviewSrsCard', cardId: 3, quality: 'good' });
@@ -109,6 +112,7 @@ describe('isAllowedSender', () => {
     expect(isAllowedSender({ type: 'addToSrs', card: NEW_CARD, groupId: null }, fromPage, EXTENSION_ID, EXTENSION_ORIGIN)).toBe(true);
     expect(isAllowedSender({ type: 'srsGroups', op: 'list' }, fromPage, EXTENSION_ID, EXTENSION_ORIGIN)).toBe(true);
     expect(isAllowedSender({ type: 'generateExamples', headword: 'a', reading: 'a', gloss: 'a' }, fromPage, EXTENSION_ID, EXTENSION_ORIGIN)).toBe(true);
+    expect(isAllowedSender({ type: 'getExamples', entryId: 1, limit: 3 }, fromPage, EXTENSION_ID, EXTENSION_ORIGIN)).toBe(true);
   });
 
   it('keeps reading, changing and deleting saved words to the extension’s own pages', () => {

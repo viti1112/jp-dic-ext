@@ -283,6 +283,24 @@ describe('LookupPopup', () => {
     expect(container.querySelector('.example-btn')).toBeNull(); // asked once, no point asking again
   });
 
+  it('"Example" shows Tatoeba sentences with the word marked, their translation and the source', async () => {
+    const onExample = vi.fn(async () => ({
+      ok: true as const,
+      source: 'tatoeba' as const,
+      sentences: [{ senseIndex: 0, tatoebaId: 7, form: '読みました', japanese: '本を読みました。', english: 'I read a book.' }],
+    }));
+    const popup = new LookupPopup(() => '+ Anki', async () => ({ ok: true }), onExample);
+    popup.show(MATCH, 0, 0);
+    popup.pin();
+    const container = getPopupElement();
+    container.querySelector<HTMLButtonElement>('.example-btn')!.click();
+    await vi.waitFor(() => expect(container.querySelector('.example-line mark')?.textContent).toBe('読みました'));
+    expect(container.querySelector('.example-line [lang="ja"]')!.textContent).toBe('本を読みました。');
+    expect(container.querySelector('.example-en')!.textContent).toBe('I read a book.');
+    expect(container.querySelector('.example-source')!.textContent).toContain('Tatoeba');
+    expect(container.querySelector('.example-btn')).toBeNull();
+  });
+
   it('clicking "Example" with no API key configured shows a helpful message and becomes retryable after a cooldown', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const onExample = vi.fn(async () => ({ ok: false as const, reason: 'no-api-key' as const }));

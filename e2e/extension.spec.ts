@@ -164,6 +164,11 @@ test('pinning a match, adding it to the mini-SRS queue, and reviewing it works e
   await page.keyboard.up('Shift');
   await expect(page.locator('.headword').first()).toHaveText('読む'); // pinning must not change which entry is showing
 
+  // "Example" shows Tatoeba's sentences, offline - no API key is set here.
+  await page.locator('.example-btn').first().click();
+  await expect(page.locator('.example-line mark').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.example-source').first()).toContainText('Tatoeba');
+
   const addButton = page.locator('.add-btn').first();
   await expect(addButton).toBeVisible();
   await addButton.click();
@@ -235,6 +240,8 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   await expect(review.locator('.grammar-list')).toContainText('Group 1 (godan)');
   await expect(review.locator('.forms-table')).toContainText('読みます');
   await expect(review.locator('.forms-table')).toContainText('読まない');
+  await expect(review.locator('.tatoeba-example').first()).toBeVisible();
+  await expect(review.locator('.tatoeba-example mark').first()).toBeVisible();
   await review.click('[data-action="back"]');
   await expect(review.locator('.word-row')).toHaveCount(1);
 

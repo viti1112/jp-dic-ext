@@ -3,6 +3,7 @@ import type { AddToAnkiResult, AnkiCard } from './anki.ts';
 import type { GenerateExamplesResult } from './claude.ts';
 import type { LookupMatch } from './dictionary/lookup.ts';
 import type { DictionaryEntry } from './dictionary/types.ts';
+import type { ExampleSentence } from './examples/types.ts';
 import { isAllowedSender, parseMessage } from './message-guard.ts';
 import type { ImportResult, SrsBackup } from './srs/backup.ts';
 import type { CreateGroupResult, GroupWithCount } from './srs/groups.ts';
@@ -52,6 +53,12 @@ export interface GetAllSrsCardsRequestMessage {
 export interface DeleteSrsCardRequestMessage {
   type: 'deleteSrsCard';
   cardId: number;
+}
+
+export interface GetExamplesRequestMessage {
+  type: 'getExamples';
+  entryId: number;
+  limit: number;
 }
 
 export interface GetEntryRequestMessage {
@@ -128,6 +135,7 @@ export type ExtensionMessage =
   | DeleteSrsCardRequestMessage
   | GetRandomGlossesRequestMessage
   | GetEntryRequestMessage
+  | GetExamplesRequestMessage
   | SrsGroupRequestMessage
   | GenerateExamplesRequestMessage
   | ExportSrsDataRequestMessage
@@ -177,6 +185,10 @@ export interface GetRandomGlossesResponseMessage {
   glosses: string[];
 }
 
+export interface GetExamplesResponseMessage {
+  examples: ExampleSentence[];
+}
+
 export interface GetEntryResponseMessage {
   entry: DictionaryEntry | null;
 }
@@ -198,6 +210,7 @@ interface MessageHandlers {
   deleteSrsCard: (cardId: number) => Promise<boolean>;
   getRandomGlosses: (count: number) => Promise<string[]>;
   getEntry: (entryId: number) => Promise<DictionaryEntry | null>;
+  getExamples: (entryId: number, limit: number) => Promise<ExampleSentence[]>;
   srsGroups: <O extends SrsGroupOperation>(operation: O) => Promise<SrsGroupResults[O['op']]>;
   generateExamples: (headword: string, reading: string, gloss: string) => Promise<GenerateExamplesResult>;
   exportSrsData: () => Promise<SrsBackup>;
@@ -287,6 +300,13 @@ export async function requestEntry(entryId: number): Promise<DictionaryEntry | n
   const message: GetEntryRequestMessage = { type: 'getEntry', entryId };
   const response = (await browser.runtime.sendMessage(message)) as GetEntryResponseMessage | undefined;
   return response?.entry ?? null;
+}
+
+/** Tatoeba example sentences for a dictionary entry (bundled, offline); empty if it has none or they couldn't be loaded. */
+export async function requestExamples(entryId: number, limit: number): Promise<ExampleSentence[]> {
+  const message: GetExamplesRequestMessage = { type: 'getExamples', entryId, limit };
+  const response = (await browser.runtime.sendMessage(message)) as GetExamplesResponseMessage | undefined;
+  return response?.examples ?? [];
 }
 
 /** Runs a word-group operation in the background; throws if it failed, so callers can show an error. */
@@ -405,6 +425,12 @@ export function registerMessageHandlers(handlers: MessageHandlers): void {
           .getRandomGlosses(message.count)
           .then((glosses) => sendResponse({ glosses } satisfies GetRandomGlossesResponseMessage))
           .catch(() => sendResponse({ glosses: [] } satisfies GetRandomGlossesResponseMessage));
+        return true;
+      case 'getExamples':
+        handlers
+          .getExamples(message.entryId, message.limit)
+          .then((examples) => sendResponse({ examples } satisfies GetExamplesResponseMessage))
+          .catch(() => sendResponse({ examples: [] } satisfies GetExamplesResponseMessage));
         return true;
       case 'getEntry':
         handlers
