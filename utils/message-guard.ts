@@ -131,6 +131,8 @@ export function parseMessage(raw: unknown): ExtensionMessage | null {
         : null;
     case 'deleteSrsCard':
       return isId(raw.cardId) ? { type: 'deleteSrsCard', cardId: raw.cardId } : null;
+    case 'getEntry':
+      return isId(raw.entryId) ? { type: 'getEntry', entryId: raw.entryId } : null;
     case 'srsGroups': {
       const operation = parseGroupOperation(raw);
       return operation ? { type: 'srsGroups', ...operation } : null;

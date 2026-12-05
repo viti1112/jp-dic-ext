@@ -5,6 +5,7 @@ import { showGroup, showGroups } from './groups-view.ts';
 import { showPractice } from './practice-view.ts';
 import { clearQuizKeys } from './quiz-card.ts';
 import { parseRoute, tabFor } from './route.ts';
+import { showWord } from './word-view.ts';
 import { showWordList } from './words-view.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -55,6 +56,9 @@ function show(): void {
       break;
     case 'group':
       void showGroup(isCurrent, route.groupId, refreshWordsCount);
+      break;
+    case 'word':
+      void showWord(isCurrent, route.cardId);
       break;
     case 'practice':
       void showPractice(isCurrent, route.groupId);

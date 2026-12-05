@@ -90,6 +90,7 @@ export default defineBackground(() => {
     srsGroups: async (operation) => runGroupOperation(await srsReady, operation),
     getRandomGlosses: async (count) =>
       (await randomEntries(await dictionaryReady, count)).map((entry) => entryDisplayFields(entry).glosses.join('; ')),
+    getEntry: async (entryId) => (await (await dictionaryReady).get('entries', entryId)) ?? null,
     exportSrsData: async () => exportSrsData(await srsReady),
     importSrsData: async (data) => importSrsData(await srsReady, data),
     generateExamples: async (headword, reading, gloss) => {
