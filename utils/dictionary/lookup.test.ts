@@ -10,6 +10,11 @@ const FIXTURE_ENTRIES: DictionaryEntry[] = [
   { id: 3, kanji: ['犬'], readings: ['いぬ'], priority: ['ichi1'], senses: [{ pos: ['n'], glosses: ['dog'] }] },
   { id: 4, kanji: ['橋'], readings: ['はし'], priority: ['nf05'], senses: [{ pos: ['n'], glosses: ['bridge'] }] },
   { id: 5, kanji: ['箸'], readings: ['はし'], priority: ['nf19'], senses: [{ pos: ['n'], glosses: ['chopsticks'] }] },
+  // JMdict lists ボー first; ボウ is the second spelling of the same word.
+  { id: 6, kanji: [], readings: ['ボー', 'ボウ'], priority: ['gai1'], senses: [{ pos: ['n'], glosses: ['bow (weapon)'] }] },
+  { id: 7, kanji: ['棒'], readings: ['ぼう'], priority: ['ichi1'], senses: [{ pos: ['n'], glosses: ['stick'] }] },
+  { id: 8, kanji: ['日本'], readings: ['にほん', 'にっぽん'], priority: ['ichi1'], senses: [{ pos: ['n'], glosses: ['Japan'] }] },
+  { id: 9, kanji: ['嗅ぐ', '嗅ぐ'.replace('嗅', '臭')], readings: ['かぐ'], priority: [], senses: [{ pos: ['v5g'], glosses: ['to sniff'] }] },
 ];
 
 let db: DictionaryDB;
@@ -110,5 +115,30 @@ describe('lookupAtCursor', () => {
     } finally {
       getAll.mockRestore();
     }
+  });
+});
+
+describe('which spelling of the word is shown', () => {
+  it('puts the reading that was actually hovered first, not JMdict’s first one (ボウ, not ボー)', async () => {
+    const match = await lookupAtCursor(db, 'ボウ', 0);
+    expect(match?.matchedText).toBe('ボウ');
+    expect(match?.entries[0]).toMatchObject({ id: 6, readings: ['ボウ', 'ボー'] });
+  });
+
+  it('does the same for a kanji word read one of its other ways, and for a variant kanji spelling', async () => {
+    expect((await lookupAtCursor(db, 'にっぽん', 0))?.entries[0]?.readings).toEqual(['にっぽん', 'にほん']);
+    expect((await lookupAtCursor(db, 'にほん', 0))?.entries[0]?.readings).toEqual(['にほん', 'にっぽん']);
+    expect((await lookupAtCursor(db, '臭いだ', 0))?.entries[0]).toMatchObject({ id: 9, kanji: ['臭ぐ', '嗅ぐ'], readings: ['かぐ'] });
+  });
+
+  it('never changes the stored entry objects themselves', async () => {
+    await lookupAtCursor(db, 'ボウ', 0);
+    expect(FIXTURE_ENTRIES[5]!.readings).toEqual(['ボー', 'ボウ']);
+  });
+
+  it('also looks katakana up as hiragana, the way on readings are written (ボウ -> 棒), keeping the katakana word first', async () => {
+    const match = await lookupAtCursor(db, 'ボウ', 0);
+    expect(match?.entries.map((e) => e.id)).toEqual([6, 7]);
+    expect((await lookupAtCursor(db, 'イヌ', 0))?.entries.map((e) => e.id)).toEqual([3]);
   });
 });

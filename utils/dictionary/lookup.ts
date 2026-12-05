@@ -1,4 +1,5 @@
 import { deinflect, tagsMatch } from '../deinflect/deinflect.ts';
+import { toHiragana } from '../kanji/readings.ts';
 import type { DictionaryDB } from './db.ts';
 import { lookupExact } from './db.ts';
 import { sortByFrequency } from './frequency.ts';
@@ -60,17 +61,56 @@ export async function lookupAtCursor(
 
   const lookup = memoizedLookup(db);
   const substrings = Array.from({ length: upperBound }, (_, i) => text.slice(cursorIndex, cursorIndex + upperBound - i));
-  const matches = await Promise.all(substrings.map((substring) => matchSubstring(lookup, substring)));
+  const matches = await Promise.all(substrings.map((substring) => matchWithKanaFallback(lookup, substring)));
 
   const longest = matches.findIndex((match) => match !== null);
   if (longest === -1) return null;
   return { matchedText: substrings[longest]!, ...matches[longest]! };
 }
 
+type SubstringMatch = { reasons: string[]; entries: DictionaryEntry[] };
+
+/**
+ * Katakana is also looked up as hiragana: on readings are written in
+ * katakana (ボウ on a kanji page), but the words they stand for are in the
+ * dictionary under hiragana (ぼう -> 棒, 帽). What's written exactly as
+ * hovered stays first (a loanword like ボウ "bow"), the hiragana words fill
+ * the remaining places.
+ */
+async function matchWithKanaFallback(lookup: ExactLookup, substring: string): Promise<SubstringMatch | null> {
+  const hiragana = toHiragana(substring);
+  const [exact, converted] = await Promise.all([
+    matchSubstring(lookup, substring),
+    hiragana === substring ? Promise.resolve(null) : matchSubstring(lookup, hiragana),
+  ]);
+  if (!exact || !converted) return exact ?? converted;
+  const exactIds = new Set(exact.entries.map((entry) => entry.id));
+  const entries = [...exact.entries, ...converted.entries.filter((entry) => !exactIds.has(entry.id))].slice(0, MAX_MATCHED_ENTRIES);
+  return { reasons: exact.reasons, entries };
+}
+
+/** `list` with `form` moved to the front, or `list` itself if it's already there or absent. */
+function withFirst(list: string[], form: string): string[] {
+  const index = list.indexOf(form);
+  return index > 0 ? [form, ...list.slice(0, index), ...list.slice(index + 1)] : list;
+}
+
+/**
+ * The entry as it should be shown for this lookup: JMdict's first spelling
+ * isn't always the one on the page (ボー/ボウ, にほん/にっぽん, 嗅ぐ/臭ぐ),
+ * and every display - popup, kanji readings, Anki, SRS - uses the first one.
+ * A copy, never the stored entry.
+ */
+function preferMatchedForm(entry: DictionaryEntry, term: string): DictionaryEntry {
+  const kanji = withFirst(entry.kanji, term);
+  const readings = withFirst(entry.readings, term);
+  return kanji === entry.kanji && readings === entry.readings ? entry : { ...entry, kanji, readings };
+}
+
 async function matchSubstring(
   lookup: ExactLookup,
   substring: string,
-): Promise<{ reasons: string[]; entries: DictionaryEntry[] } | null> {
+): Promise<SubstringMatch | null> {
   const candidates = deinflect(substring);
   const candidateEntries = await Promise.all(candidates.map((candidate) => lookup(candidate.term)));
 
@@ -86,7 +126,7 @@ async function matchSubstring(
       if (!tagsMatch(candidate.tags, entryTags)) continue;
 
       reasonsByEntryId.set(entry.id, candidate.reasons);
-      matchedEntries.push(entry);
+      matchedEntries.push(preferMatchedForm(entry, candidate.term));
     }
   });
 
