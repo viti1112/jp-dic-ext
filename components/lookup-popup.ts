@@ -1,4 +1,6 @@
 import type { GenerateExamplesResult } from '@/utils/claude.ts';
+import { splitAroundForm } from '@/utils/examples/store.ts';
+import type { ExampleSentence } from '@/utils/examples/types.ts';
 import { entryDisplayFields } from '@/utils/dictionary/display.ts';
 import type { DictionaryEntry } from '@/utils/dictionary/types.ts';
 import { MAX_MATCHED_ENTRIES } from '@/utils/dictionary/lookup.ts';
@@ -86,6 +88,10 @@ const POPUP_STYLES = `
   .example-btn:disabled { opacity: 0.6; cursor: default; }
   .examples { flex: 1 0 100%; margin-top: 6px; font-size: 13px; color: #cfcfcf; }
   .examples:empty { display: none; }
+  .example-line + .example-line { margin-top: 6px; }
+  .example-line mark { color: inherit; background: rgba(154, 209, 255, 0.22); border-radius: 2px; padding: 0 1px; }
+  .example-en { color: #a8a8a8; font-size: 12px; }
+  .example-source { margin-top: 4px; color: #7a7a7a; font-size: 10px; }
 ${KANJI_STYLES}`;
 
 /**
@@ -118,7 +124,9 @@ interface RenderContext {
   /** Pins the popup - used when the user starts choosing a group, so it can't vanish mid-choice. */
   pin: () => void;
 }
-type GenerateExamplesHandler = (entry: DictionaryEntry) => Promise<GenerateExamplesResult>;
+/** What the Example button shows: Tatoeba's sentences (bundled, with translations) or, for words Tatoeba lacks, Claude's. */
+export type PopupExamples = { ok: true; source: 'tatoeba'; sentences: ExampleSentence[] } | GenerateExamplesResult;
+type GenerateExamplesHandler = (entry: DictionaryEntry) => Promise<PopupExamples>;
 
 /**
  * A single Shadow-DOM-isolated popup element, created once per content
@@ -347,6 +355,29 @@ function renderSpeakButton(text: string): HTMLButtonElement {
   return button;
 }
 
+function renderTatoebaLine(sentence: ExampleSentence): HTMLDivElement {
+  const line = document.createElement('div');
+  line.className = 'example-line';
+  const japanese = document.createElement('div');
+  japanese.lang = 'ja';
+  const { before, word, after } = splitAroundForm(sentence);
+  const mark = document.createElement('mark');
+  mark.textContent = word;
+  japanese.append(before, ...(word ? [mark] : []), after);
+  const english = document.createElement('div');
+  english.className = 'example-en';
+  english.textContent = sentence.english;
+  line.append(japanese, english);
+  return line;
+}
+
+function renderTatoebaCredit(): HTMLDivElement {
+  const credit = document.createElement('div');
+  credit.className = 'example-source';
+  credit.textContent = 'Sentences: Tatoeba (CC BY 2.0 FR)';
+  return credit;
+}
+
 function errorMessageFor(result: Exclude<GenerateExamplesResult, { ok: true }>): string {
   switch (result.reason) {
     case 'no-api-key':
@@ -388,7 +419,10 @@ function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamples
     button.textContent = '…';
     onExample(entry)
       .then((result) => {
-        if (result.ok) {
+        if (result.ok && 'source' in result) {
+          examplesEl.replaceChildren(...result.sentences.map(renderTatoebaLine), renderTatoebaCredit());
+          button.remove();
+        } else if (result.ok) {
           examplesEl.lang = 'ja';
           examplesEl.textContent = result.sentences.join(' / ');
           button.remove(); // no point asking Claude twice for the same entry

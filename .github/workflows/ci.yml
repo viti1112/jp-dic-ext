@@ -28,6 +28,7 @@ jobs:
           printf '[]\n' > public/dictionary/jmdict-en.json
           printf '{"version":"test"}\n' > public/dictionary/version.json
           printf '{}\n' > public/dictionary/kanjidic.json
+          printf '{}\n' > public/dictionary/examples.json
           npx wxt prepare
       - run: npm run compile
       - run: npm run test:coverage
@@ -54,12 +55,18 @@ jobs:
         with:
           path: data/raw/kanjidic2.xml
           key: kanjidic-raw-${{ steps.raw-cache-key.outputs.month }}
-      - name: Fetch JMdict and KANJIDIC2 and build the dictionary
+      - uses: actions/cache@v6
+        with:
+          path: data/raw/JMdict_e_examp
+          key: examples-raw-${{ steps.raw-cache-key.outputs.month }}
+      - name: Fetch JMdict, KANJIDIC2 and the Tatoeba examples and build the dictionary
         run: |
           [ -f data/raw/JMdict_e ] || npm run fetch:dictionary
           npm run build:dictionary
           [ -f data/raw/kanjidic2.xml ] || npm run fetch:kanjidic
           npm run build:kanjidic
+          [ -f data/raw/JMdict_e_examp ] || npm run fetch:examples
+          npm run build:examples
       - run: npm run build
       # Same extension, with the lookup popup's shadow root open so Playwright
       # can see inside it (see .env.e2e) - what the e2e job tests.

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import {
   requestEntry,
+  requestExamples,
   registerMessageHandlers,
   requestAddToAnki,
   requestAddToSrs,
@@ -44,6 +45,7 @@ function handlers(fail = false) {
     getAllSrsCards: run([SAVED]),
     deleteSrsCard: run(true),
     getRandomGlosses: run(['blue']),
+    getExamples: run([{ senseIndex: 0, tatoebaId: 1, form: '読む', japanese: '本を読む。', english: 'I read books.' }]),
     getEntry: run({ id: 1, kanji: ['読む'], readings: ['よむ'], priority: [], senses: [{ pos: ['v5m'], glosses: ['to read'] }] }),
     srsGroups: run([]) as never,
     generateExamples: run({ ok: true as const, sentences: ['本を読む。'] }),
@@ -76,6 +78,8 @@ describe('round trips through the background', () => {
     expect(await requestDeleteSrsCard(1)).toBe(true);
     expect(await requestRandomGlosses(5)).toEqual(['blue']);
     expect(await requestEntry(1)).toMatchObject({ kanji: ['読む'] });
+    expect(await requestExamples(1, 3)).toEqual([expect.objectContaining({ japanese: '本を読む。' })]);
+    expect(h.getExamples).toHaveBeenCalledWith(1, 3);
     expect(await requestSrsGroups({ op: 'list' })).toEqual([]);
     expect(await requestGenerateExamples('読む', 'よむ', 'to read')).toEqual({ ok: true, sentences: ['本を読む。'] });
     expect(await requestExportSrsData()).toEqual(BACKUP);
@@ -115,6 +119,7 @@ describe('the background refuses what it shouldn’t do', () => {
     runtime.sender = { id: EXTENSION_ID, url: 'https://example.com/', tab: { id: 9 } };
 
     expect(await requestLookup('読む', 0)).toMatchObject({ matchedText: '読む' });
+    expect(await requestExamples(1, 2)).toHaveLength(1); // bundled dictionary data - fine for a page
     expect(await requestAddToSrs(CARD)).toEqual(SAVED);
     expect(await requestSrsGroups({ op: 'list' })).toEqual([]);
 

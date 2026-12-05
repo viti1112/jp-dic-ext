@@ -1,5 +1,6 @@
 import type { AnkiCard } from './anki.ts';
 import type { ExtensionMessage, SrsGroupOperation } from './messaging.ts';
+import { MAX_EXAMPLES_PER_WORD } from './examples/store.ts';
 import { createCard } from './srs/scheduler.ts';
 import type { NewSrsCard, ReviewQuality } from './srs/types.ts';
 
@@ -133,6 +134,10 @@ export function parseMessage(raw: unknown): ExtensionMessage | null {
       return isId(raw.cardId) ? { type: 'deleteSrsCard', cardId: raw.cardId } : null;
     case 'getEntry':
       return isId(raw.entryId) ? { type: 'getEntry', entryId: raw.entryId } : null;
+    case 'getExamples': {
+      const limit = clampCount(raw.limit, MAX_EXAMPLES_PER_WORD);
+      return isId(raw.entryId) && limit !== null ? { type: 'getExamples', entryId: raw.entryId, limit } : null;
+    }
     case 'srsGroups': {
       const operation = parseGroupOperation(raw);
       return operation ? { type: 'srsGroups', ...operation } : null;
@@ -154,6 +159,7 @@ function isContentScriptMessage(message: ExtensionMessage): boolean {
     case 'addToAnki':
     case 'addToSrs':
     case 'generateExamples':
+    case 'getExamples': // bundled dictionary data, nothing of the user's
       return true;
     case 'srsGroups':
       return message.op === 'list';

@@ -16,6 +16,7 @@ import { showWord } from './word-view.ts';
 import { showWordList } from './words-view.ts';
 import type { DictionaryEntry } from '@/utils/dictionary/types.ts';
 import type { GenerateExamplesResult } from '@/utils/claude.ts';
+import type { ExampleSentence } from '@/utils/examples/types.ts';
 
 vi.mock('wxt/browser', async () => {
   const { createFakeRuntime } = await import('@/utils/testing/fake-runtime.ts');
@@ -29,6 +30,12 @@ const always = () => true;
 let db: SrsDB;
 let failNext: string | null = null;
 let examplesResult: GenerateExamplesResult = { ok: false, reason: 'no-api-key' };
+const EXAMPLES = new Map<number, ExampleSentence[]>([
+  [1, [
+    { senseIndex: 0, tatoebaId: 111, form: '読みました', japanese: '本を読みました。', english: 'I read a book.' },
+    { senseIndex: 1, tatoebaId: 222, form: '読む', japanese: '心を読む。', english: 'To read minds.' },
+  ]],
+]);
 const ENTRIES = new Map<number, DictionaryEntry>([
   [1, { id: 1, kanji: ['読む'], readings: ['よむ'], priority: [], senses: [{ pos: ['v5m', 'vt'], glosses: ['to read'] }, { pos: ['v5m'], glosses: ['to guess', 'to predict'] }] }],
   [2, { id: 2, kanji: ['水'], readings: ['みず'], priority: [], senses: [{ pos: ['n'], glosses: ['water'] }] }],
@@ -59,6 +66,7 @@ beforeEach(async () => {
     getRandomGlosses: async (count) => ['to swim', 'blue', 'mountain', 'to sleep'].slice(0, count),
     srsGroups: async (operation) => maybeFail('srsGroups', () => runGroupOperation(db, operation)),
     generateExamples: async () => examplesResult,
+    getExamples: async (entryId, limit) => (EXAMPLES.get(entryId) ?? []).slice(0, limit),
     getEntry: async (entryId) => maybeFail('getEntry', async () => ENTRIES.get(entryId) ?? null),
     exportSrsData: async () => exportSrsData(db),
     importSrsData: async (data) => importSrsData(db, data),
@@ -356,6 +364,26 @@ describe('One word in depth', () => {
     expect(content().textContent).toContain('Couldn’t load this word');
   });
 
+  it('shows the word’s Tatoeba sentences with the word marked, their meaning, a source link and the licence', async () => {
+    const card = await addWord(1, '読む', 'to read');
+    await showWord(always, card.id);
+    const items = [...content().querySelectorAll('.tatoeba-example')];
+    expect(items).toHaveLength(2);
+    expect(items[0]!.querySelector('mark')!.textContent).toBe('読みました');
+    expect(items[0]!.querySelector('.example-ja')!.textContent).toBe('本を読みました。');
+    expect(items[0]!.querySelector('.example-en')!.textContent).toBe('I read a book.');
+    expect(items[1]!.querySelector('.example-sense')!.textContent).toBe('meaning 2: to guess');
+    expect(items[0]!.querySelector('a')!.getAttribute('href')).toBe('https://tatoeba.org/en/sentences/show/111');
+    expect(content().querySelector('.detail-section:last-child')!.textContent).toContain('CC BY 2.0 FR');
+  });
+
+  it('says when Tatoeba has nothing for the word, and still offers Claude', async () => {
+    const card = await addWord(2, '水', 'water');
+    await showWord(always, card.id);
+    expect(content().textContent).toContain('Tatoeba has no example sentences for this word yet');
+    expect(content().querySelector('#examples-btn')).not.toBeNull();
+  });
+
   it('asks Claude for examples on request, and explains a missing API key', async () => {
     const card = await addWord(1, '読む', 'to read');
     await showWord(always, card.id);
@@ -367,7 +395,7 @@ describe('One word in depth', () => {
     button.click();
     await vi.waitFor(() => expect(content().querySelectorAll('.example-list li')).toHaveLength(2));
     expect(content().querySelector('#examples-error')!.textContent).toBe('');
-    expect(button.textContent).toBe('More examples');
+    expect(button.textContent).toBe('Ask Claude for more');
   });
 
   it('draws nothing if the user already moved on', async () => {

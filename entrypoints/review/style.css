@@ -706,3 +706,53 @@ select:focus-visible {
 .quiz-details-link {
   color: var(--accent);
 }
+
+.tatoeba-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.tatoeba-example {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tatoeba-example:first-child {
+  padding-top: 0;
+}
+
+.example-ja {
+  font-size: 18px;
+}
+
+.example-ja mark {
+  padding: 0 2px;
+  color: inherit;
+  background: rgba(52, 97, 234, 0.14);
+  border-radius: 3px;
+}
+
+.example-en {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.example-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.example-meta a,
+.detail-hint a {
+  color: var(--accent);
+}
+
+.claude-hint {
+  margin-top: 6px;
+}
