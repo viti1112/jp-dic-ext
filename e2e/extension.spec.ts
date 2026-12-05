@@ -228,6 +228,16 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   await review.click('.tabs a[data-route="words"]');
   await expect(review.locator('.word-row')).toHaveCount(1);
   await expect(review.locator('.word-headword')).toHaveText('読む');
+
+  // Its own page: grammar in plain words and the conjugated forms.
+  await review.click('.word-link');
+  await expect(review.locator('.grammar-list dd').first()).toHaveText('Verb');
+  await expect(review.locator('.grammar-list')).toContainText('Group 1 (godan)');
+  await expect(review.locator('.forms-table')).toContainText('読みます');
+  await expect(review.locator('.forms-table')).toContainText('読まない');
+  await review.click('[data-action="back"]');
+  await expect(review.locator('.word-row')).toHaveCount(1);
+
   await review.click('.list-header .reveal-btn');
   for (let round = 0; round < 2; round++) {
     await (await correctChoice(review)).click();
