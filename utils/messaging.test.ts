@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import {
   requestEntry,
+  requestKanji,
   requestExamples,
   registerMessageHandlers,
   requestAddToAnki,
@@ -45,6 +46,7 @@ function handlers(fail = false) {
     getAllSrsCards: run([SAVED]),
     deleteSrsCard: run(true),
     getRandomGlosses: run(['blue']),
+    getKanji: run([{ literal: '読', on: ['ドク'], kun: ['よ.む'], meanings: ['read'], strokes: 14, grade: 2 }]),
     getExamples: run([{ senseIndex: 0, tatoebaId: 1, form: '読む', japanese: '本を読む。', english: 'I read books.' }]),
     getEntry: run({ id: 1, kanji: ['読む'], readings: ['よむ'], priority: [], senses: [{ pos: ['v5m'], glosses: ['to read'] }] }),
     srsGroups: run([]) as never,
@@ -80,6 +82,7 @@ describe('round trips through the background', () => {
     expect(await requestEntry(1)).toMatchObject({ kanji: ['読む'] });
     expect(await requestExamples(1, 3)).toEqual([expect.objectContaining({ japanese: '本を読む。' })]);
     expect(h.getExamples).toHaveBeenCalledWith(1, 3);
+    expect(await requestKanji('読む')).toEqual([expect.objectContaining({ literal: '読' })]);
     expect(await requestSrsGroups({ op: 'list' })).toEqual([]);
     expect(await requestGenerateExamples('読む', 'よむ', 'to read')).toEqual({ ok: true, sentences: ['本を読む。'] });
     expect(await requestExportSrsData()).toEqual(BACKUP);

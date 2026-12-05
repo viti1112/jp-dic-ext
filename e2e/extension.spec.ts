@@ -237,6 +237,8 @@ test('the word list keeps reviewed words, repeats them as often as wanted, and d
   // Its own page: grammar in plain words and the conjugated forms.
   await review.click('.word-link');
   await expect(review.locator('.grammar-list dd').first()).toHaveText('Verb');
+  await expect(review.locator('.word-detail .kanji-char').first()).toHaveText('読');
+  await expect(review.locator('.word-detail .kanji-reading.used').first()).toHaveText('よむ');
   await expect(review.locator('.grammar-list')).toContainText('Group 1 (godan)');
   await expect(review.locator('.forms-table')).toContainText('読みます');
   await expect(review.locator('.forms-table')).toContainText('読まない');

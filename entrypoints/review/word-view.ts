@@ -4,7 +4,8 @@ import { conjugate, type Conjugation } from '@/utils/grammar/conjugate.ts';
 import { grammarSummary, posLabel } from '@/utils/grammar/pos.ts';
 import { splitAroundForm } from '@/utils/examples/store.ts';
 import type { ExampleSentence } from '@/utils/examples/types.ts';
-import { requestAllSrsCards, requestEntry, requestExamples, requestGenerateExamples } from '@/utils/messaging.ts';
+import { renderKanjiBlock } from '@/components/kanji-block.ts';
+import { requestAllSrsCards, requestEntry, requestExamples, requestGenerateExamples, requestKanji } from '@/utils/messaging.ts';
 import type { SrsCard } from '@/utils/srs/types.ts';
 import { bindSpeak, contentRoot, escapeHtml, loadErrorHtml } from './view-utils.ts';
 
@@ -139,6 +140,21 @@ function bindExamples(root: HTMLElement, card: SrsCard): void {
   });
 }
 
+/**
+ * The word's kanji with their on and kun readings - the reading this word
+ * uses highlighted - right under the header, built by the same
+ * components/kanji-block.ts the lookup popup uses. Nothing for kana words.
+ */
+function insertKanjiSection(content: HTMLElement, block: HTMLElement | null): void {
+  if (!block) return;
+  const section = document.createElement('section');
+  section.className = 'detail-section';
+  section.setAttribute('aria-labelledby', 'kanji-title');
+  section.innerHTML = '<h2 id="kanji-title">Kanji</h2>';
+  section.append(block);
+  content.querySelector('.word-detail-head')!.after(section);
+}
+
 /** One saved word in depth: grammar in plain words, every meaning, its conjugated forms, and example sentences on request. */
 export async function showWord(isCurrent: () => boolean, cardId: number): Promise<void> {
   const cards = await requestAllSrsCards();
@@ -156,7 +172,11 @@ export async function showWord(isCurrent: () => boolean, cardId: number): Promis
       </div>`;
     return;
   }
-  const [entry, sentences] = await Promise.all([requestEntry(card.entryId), requestExamples(card.entryId, WORD_PAGE_EXAMPLES)]);
+  const [entry, sentences, kanji] = await Promise.all([
+    requestEntry(card.entryId),
+    requestExamples(card.entryId, WORD_PAGE_EXAMPLES),
+    requestKanji(card.headword),
+  ]);
   if (!isCurrent()) return;
   const conjugation = entry && conjugate(entry);
 
@@ -179,6 +199,7 @@ export async function showWord(isCurrent: () => boolean, cardId: number): Promis
       }
       ${examplesSectionHtml(sentences, entry)}
     </article>`;
+  insertKanjiSection(content, renderKanjiBlock(card.headword, card.reading, kanji));
   bindSpeak(content, card);
   bindExamples(content, card);
   // Back to wherever the word was opened from (My words or a group), when there is such a place.

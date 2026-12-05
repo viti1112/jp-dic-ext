@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DictionaryEntry } from '../dictionary/types.ts';
-import { kanjiForEntries, loadKanjiDictionary, MAX_KANJI_PER_MATCH } from './store.ts';
+import { kanjiForEntries, kanjiForText, loadKanjiDictionary, MAX_KANJI_PER_MATCH } from './store.ts';
 import type { KanjiInfo } from './types.ts';
 
 function info(literal: string): KanjiInfo {
@@ -36,6 +36,10 @@ describe('kanjiForEntries', () => {
   it('gives the headwords’ kanji once each, skipping kana and unknown kanji', () => {
     const result = kanjiForEntries([entry(['読み書き']), entry(['読む']), entry([], ['すし']), entry(['猫'])], dictionary);
     expect(result.map((k) => k.literal)).toEqual(['読', '書']);
+  });
+
+  it('finds the kanji of any text, e.g. a saved word', () => {
+    expect(kanjiForText('今日は読書', dictionary).map((k) => k.literal)).toEqual(['読', '書']);
   });
 
   it('caps the number of kanji', () => {

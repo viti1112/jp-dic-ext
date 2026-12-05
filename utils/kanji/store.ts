@@ -36,8 +36,12 @@ export async function loadKanjiDictionary(url: string, fetchFn: typeof fetch = f
 
 /** The kanji of the entries' headwords (as the popup shows them), first-seen order, with the data we have for them. */
 export function kanjiForEntries(entries: readonly DictionaryEntry[], dictionary: KanjiDictionary): KanjiInfo[] {
-  const headwords = entries.map((entry) => entry.kanji[0] ?? '').join('');
-  return kanjiIn(headwords)
+  return kanjiForText(entries.map((entry) => entry.kanji[0] ?? '').join(''), dictionary);
+}
+
+/** The kanji in `text` we have data for, first-seen order. */
+export function kanjiForText(text: string, dictionary: KanjiDictionary): KanjiInfo[] {
+  return kanjiIn(text)
     .map((char) => dictionary.get(char))
     .filter((info): info is KanjiInfo => info !== undefined)
     .slice(0, MAX_KANJI_PER_MATCH);

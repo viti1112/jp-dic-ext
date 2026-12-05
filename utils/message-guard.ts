@@ -134,6 +134,8 @@ export function parseMessage(raw: unknown): ExtensionMessage | null {
       return isId(raw.cardId) ? { type: 'deleteSrsCard', cardId: raw.cardId } : null;
     case 'getEntry':
       return isId(raw.entryId) ? { type: 'getEntry', entryId: raw.entryId } : null;
+    case 'getKanji':
+      return isBoundedString(raw.text, MAX_SHORT_TEXT, false) ? { type: 'getKanji', text: raw.text } : null;
     case 'getExamples': {
       const limit = clampCount(raw.limit, MAX_EXAMPLES_PER_WORD);
       return isId(raw.entryId) && limit !== null ? { type: 'getExamples', entryId: raw.entryId, limit } : null;
@@ -160,6 +162,7 @@ function isContentScriptMessage(message: ExtensionMessage): boolean {
     case 'addToSrs':
     case 'generateExamples':
     case 'getExamples': // bundled dictionary data, nothing of the user's
+    case 'getKanji':
       return true;
     case 'srsGroups':
       return message.op === 'list';
