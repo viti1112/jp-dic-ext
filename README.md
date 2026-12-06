@@ -145,4 +145,4 @@ Example sentences come from the [Tatoeba](https://tatoeba.org/) project, license
 
 ## License
 
-This project's own code is MIT licensed - see [`LICENSE`](./LICENSE). The JMdict, KANJIDIC2 and Tatoeba data's own licence is as described above regardless.
+**All rights reserved.** The source is public so it can be read and reviewed, but it is not open source: you may not use, copy, modify or distribute it, or publish it as an extension, without written permission - see [`LICENSE`](./LICENSE). The JMdict, KANJIDIC2 and Tatoeba data keep their own licences, as described above.
