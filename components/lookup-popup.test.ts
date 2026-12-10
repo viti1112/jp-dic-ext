@@ -15,7 +15,12 @@ const MATCH: LookupMatch = {
   ],
 };
 
-const noExamples = async () => ({ ok: false as const, reason: 'unreachable' as const });
+const noExamples = {
+  tatoeba: async () => [],
+  generate: async () => ({ ok: false as const, reason: 'unreachable' as const }),
+};
+
+const TATOEBA_SENTENCE = { senseIndex: 0, tatoebaId: 7, form: '読みました', japanese: '本を読みました。', english: 'I read a book.' };
 
 function getPopupHost(): HTMLDivElement {
   return document.documentElement.querySelectorAll('div').item(document.documentElement.querySelectorAll('div').length - 1) as HTMLDivElement;
@@ -265,49 +270,57 @@ describe('LookupPopup', () => {
     expect(style).toMatch(/overflow-y:\s*auto/);
   });
 
-  it('clicking "Example" calls onExample and renders the sentences, then removes the button', async () => {
-    const onExample = vi.fn(async () => ({ ok: true as const, sentences: ['本を読む。', '新聞を読みます。'] }));
-    const popup = new LookupPopup(
-      () => '+ Anki',
-      async () => ({ ok: true }),
-      onExample,
-    );
+  it('shows Tatoeba sentences right away, with the word marked, their translation and the source - no button', async () => {
+    const tatoeba = vi.fn(async () => [TATOEBA_SENTENCE]);
+    const generate = vi.fn(noExamples.generate);
+    const popup = new LookupPopup(() => '+ Anki', async () => ({ ok: true }), { tatoeba, generate });
+    popup.show(MATCH, 0, 0);
+    const container = getPopupElement();
+    expect(container.querySelector<HTMLButtonElement>('.example-btn')!.hidden).toBe(true); // no flash of a button about to vanish
+    await vi.waitFor(() => expect(container.querySelector('.example-line mark')?.textContent).toBe('読みました'));
+    expect(tatoeba).toHaveBeenCalledWith(MATCH.entries[0]);
+    expect(container.querySelector('.example-line [lang="ja"]')!.textContent).toBe('本を読みました。');
+    expect(container.querySelector('.example-en')!.textContent).toBe('I read a book.');
+    expect(container.querySelector('.example-source')!.textContent).toContain('Tatoeba');
+    expect(container.querySelector('.example-btn')).toBeNull();
+    expect(generate).not.toHaveBeenCalled(); // Claude is never asked on its own - it costs API credit
+  });
+
+  it('drops Tatoeba sentences that arrive after the popup moved on to another word', async () => {
+    let resolve: (s: (typeof TATOEBA_SENTENCE)[]) => void = () => {};
+    const tatoeba = vi.fn(() => new Promise<(typeof TATOEBA_SENTENCE)[]>((r) => (resolve = r)));
+    const popup = new LookupPopup(() => '+ Anki', async () => ({ ok: true }), { ...noExamples, tatoeba });
+    popup.show(MATCH, 0, 0);
+    const first = resolve;
+    popup.show(MATCH, 0, 0);
+    first([TATOEBA_SENTENCE]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(getPopupElement().querySelector('.example-line')).toBeNull();
+  });
+
+  it('without Tatoeba sentences, "Example" asks Claude and renders its sentences, then removes the button', async () => {
+    const generate = vi.fn(async () => ({ ok: true as const, sentences: ['本を読む。', '新聞を読みます。'] }));
+    const popup = new LookupPopup(() => '+ Anki', async () => ({ ok: true }), { tatoeba: async () => { throw new Error('offline'); }, generate });
     popup.show(MATCH, 0, 0);
     popup.pin();
 
     const container = getPopupElement();
     const button = container.querySelector<HTMLButtonElement>('.example-btn')!;
+    await vi.waitFor(() => expect(button.hidden).toBe(false));
     button.click();
     await vi.waitFor(() => expect(container.querySelector('.examples')?.textContent).toContain('本を読む。'));
-    expect(onExample).toHaveBeenCalledWith(MATCH.entries[0]);
+    expect(generate).toHaveBeenCalledWith(MATCH.entries[0]);
     expect(container.querySelector('.example-btn')).toBeNull(); // asked once, no point asking again
-  });
-
-  it('"Example" shows Tatoeba sentences with the word marked, their translation and the source', async () => {
-    const onExample = vi.fn(async () => ({
-      ok: true as const,
-      source: 'tatoeba' as const,
-      sentences: [{ senseIndex: 0, tatoebaId: 7, form: '読みました', japanese: '本を読みました。', english: 'I read a book.' }],
-    }));
-    const popup = new LookupPopup(() => '+ Anki', async () => ({ ok: true }), onExample);
-    popup.show(MATCH, 0, 0);
-    popup.pin();
-    const container = getPopupElement();
-    container.querySelector<HTMLButtonElement>('.example-btn')!.click();
-    await vi.waitFor(() => expect(container.querySelector('.example-line mark')?.textContent).toBe('読みました'));
-    expect(container.querySelector('.example-line [lang="ja"]')!.textContent).toBe('本を読みました。');
-    expect(container.querySelector('.example-en')!.textContent).toBe('I read a book.');
-    expect(container.querySelector('.example-source')!.textContent).toContain('Tatoeba');
-    expect(container.querySelector('.example-btn')).toBeNull();
   });
 
   it('clicking "Example" with no API key configured shows a helpful message and becomes retryable after a cooldown', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const onExample = vi.fn(async () => ({ ok: false as const, reason: 'no-api-key' as const }));
+    const generate = vi.fn(async () => ({ ok: false as const, reason: 'no-api-key' as const }));
     const popup = new LookupPopup(
       () => '+ Anki',
       async () => ({ ok: true }),
-      onExample,
+      { tatoeba: async () => [], generate },
     );
     popup.show(MATCH, 0, 0);
     popup.pin();

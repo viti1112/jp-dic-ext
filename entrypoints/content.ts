@@ -1,5 +1,5 @@
 import type { AddCardOutcome } from '@/components/lookup-popup.ts';
-import { LookupPopup, type PopupExamples } from '@/components/lookup-popup.ts';
+import { LookupPopup, type ExampleSources } from '@/components/lookup-popup.ts';
 import { basicCardFromEntry } from '@/utils/anki.ts';
 import { type Box, isInHoverZone } from '@/utils/content/hover-zone.ts';
 import { characterIndexAtPoint, charRect, extractTextRun, isInteractiveElement } from '@/utils/content/text-run.ts';
@@ -32,13 +32,14 @@ async function addEntryViaSrs(entry: DictionaryEntry, groupId: number | null): P
   }
 }
 
-/** Tatoeba's sentences when it has some (offline, no API key needed); otherwise Claude writes a couple. */
-async function examplesForEntry(entry: DictionaryEntry): Promise<PopupExamples> {
-  const tatoeba = await requestExamples(entry.id, POPUP_EXAMPLES).catch(() => []);
-  if (tatoeba.length > 0) return { ok: true, source: 'tatoeba', sentences: tatoeba };
-  const { headword, reading, glosses } = entryDisplayFields(entry);
-  return requestGenerateExamples(headword, reading, glosses[0] ?? '');
-}
+/** Tatoeba's sentences (offline, no API key needed) show at once; Claude writes some on request for words Tatoeba lacks. */
+const examplesForEntry: ExampleSources = {
+  tatoeba: (entry) => requestExamples(entry.id, POPUP_EXAMPLES),
+  generate: (entry) => {
+    const { headword, reading, glosses } = entryDisplayFields(entry);
+    return requestGenerateExamples(headword, reading, glosses[0] ?? '');
+  },
+};
 
 /** The popup is small: two sentences, the word page shows the rest. */
 const POPUP_EXAMPLES = 2;

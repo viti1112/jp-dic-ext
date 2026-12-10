@@ -15,12 +15,12 @@ const MATCH: LookupMatch = {
 describe('LookupPopup with script-dispatched (untrusted) clicks', () => {
   it('ignores them on the add-card, example and speak buttons', () => {
     const onAdd = vi.fn(async () => ({ ok: true as const }));
-    const onExample = vi.fn(async () => ({ ok: true as const, sentences: ['本を読む。'] }));
+    const generate = vi.fn(async () => ({ ok: true as const, sentences: ['本を読む。'] }));
     const speak = vi.fn();
     vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak });
     vi.stubGlobal('SpeechSynthesisUtterance', class {});
 
-    const popup = new LookupPopup(() => '+ SRS', onAdd, onExample);
+    const popup = new LookupPopup(() => '+ SRS', onAdd, { tatoeba: async () => [], generate });
     popup.show(MATCH, 0, 0);
     popup.pin();
     const root = document.documentElement.querySelector('div')!.shadowRoot!;
@@ -30,7 +30,7 @@ describe('LookupPopup with script-dispatched (untrusted) clicks', () => {
     root.querySelector<HTMLButtonElement>('.speak-btn')!.click();
 
     expect(onAdd).not.toHaveBeenCalled();
-    expect(onExample).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
     expect(speak).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });

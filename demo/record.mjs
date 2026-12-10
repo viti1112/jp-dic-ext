@@ -4,7 +4,9 @@
 // the result to the committed demo/kanjiflow-demo.gif with ffmpeg - see
 // `npm run demo:record`'s own log output for the exact command, or README.md.
 //
-// Requires `npm run build` to have run first. If Playwright's own Chromium
+// Requires `npm run build:e2e` to have run first: that build opens the
+// popup's shadow root, which Playwright needs to click inside it (the
+// release build's is closed). If Playwright's own Chromium
 // isn't installed (`npx playwright install` needs sudo in some sandboxes),
 // point this at a system one: PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium.
 import { chromium } from '@playwright/test';
@@ -15,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import fs from 'node:fs';
 
-const EXTENSION_PATH = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
+const EXTENSION_PATH = fileURLToPath(new URL('../.output/chrome-mv3-e2e', import.meta.url));
 const VIDEO_DIR = fileURLToPath(new URL('./video', import.meta.url));
 const DEMO_PAGE_PATH = fileURLToPath(new URL('./page.html', import.meta.url));
 fs.mkdirSync(VIDEO_DIR, { recursive: true });
@@ -35,8 +37,10 @@ const userDataDir = await mkdtemp(join(tmpdir(), 'kanjiflow-demo-'));
 const context = await chromium.launchPersistentContext(userDataDir, {
   headless: false,
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
-  viewport: { width: 900, height: 420 },
-  recordVideo: { dir: VIDEO_DIR, size: { width: 900, height: 420 } },
+  // Tall enough for the whole popup - its example sentences and kanji
+  // readings - to sit under the word rather than be clamped over it.
+  viewport: { width: 900, height: 760 },
+  recordVideo: { dir: VIDEO_DIR, size: { width: 900, height: 760 } },
   args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`, '--headless=new'],
 });
 
@@ -46,6 +50,15 @@ if (!background) background = await context.waitForEvent('serviceworker');
 await background.evaluate(() =>
   chrome.storage.sync.set({ settings: { activationMode: 'shift', deckName: 'Japanese::Mining', reviewBackend: 'srs' } }),
 );
+
+// Wait for the dictionary to finish seeding on this fresh profile (the
+// options page counts its entries once it's done), so the recording starts
+// with a working lookup instead of minutes of retries.
+const extensionId = new URL(background.url()).host;
+const options = await context.newPage();
+await options.goto(`chrome-extension://${extensionId}/options.html`);
+await options.locator('#dict-count').filter({ hasText: /^[\d,]+ entries$/ }).waitFor({ timeout: 300_000 });
+await options.close();
 
 const page = await context.newPage();
 await page.goto(demoPageUrl);
@@ -84,7 +97,9 @@ if (!popupVisible) throw new Error('Dictionary popup never appeared - is the dic
 // Click to pin (still holding Shift, as the content script requires).
 await page.mouse.click(target.x, target.y);
 await page.keyboard.up('Shift');
-await page.waitForTimeout(500);
+// Tatoeba's example sentences fill in on their own - let them be seen.
+await page.locator('.example-line').first().waitFor({ timeout: 10_000 });
+await page.waitForTimeout(2500);
 
 // Add to the mini-SRS review queue - Playwright's locator pierces the
 // popup's open shadow root automatically.
