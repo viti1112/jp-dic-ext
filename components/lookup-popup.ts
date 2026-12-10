@@ -85,6 +85,7 @@ const POPUP_STYLES = `
     padding: 2px 6px;
     margin-left: 4px;
   }
+  .example-btn[hidden] { display: none; }
   .example-btn:disabled { opacity: 0.6; cursor: default; }
   .examples { flex: 1 0 100%; margin-top: 6px; font-size: 13px; color: #cfcfcf; }
   .examples:empty { display: none; }
@@ -119,14 +120,22 @@ export interface GroupChoice {
 interface RenderContext {
   getButtonLabel: () => string;
   onAdd: AddCardHandler;
-  onExample: GenerateExamplesHandler;
+  examples: ExampleSources;
+  /** Re-places the popup after content arriving later (the examples) changed its size. */
+  relayout: () => void;
   groupChoice: GroupChoice | null;
   /** Pins the popup - used when the user starts choosing a group, so it can't vanish mid-choice. */
   pin: () => void;
 }
-/** What the Example button shows: Tatoeba's sentences (bundled, with translations) or, for words Tatoeba lacks, Claude's. */
-export type PopupExamples = { ok: true; source: 'tatoeba'; sentences: ExampleSentence[] } | GenerateExamplesResult;
-type GenerateExamplesHandler = (entry: DictionaryEntry) => Promise<PopupExamples>;
+/**
+ * Where the popup's example sentences come from: Tatoeba's (bundled, offline,
+ * free), shown as soon as the popup opens; for words Tatoeba lacks, an
+ * "Example" button asks Claude - only on click, since that spends API credit.
+ */
+export interface ExampleSources {
+  tatoeba: (entry: DictionaryEntry) => Promise<ExampleSentence[]>;
+  generate: (entry: DictionaryEntry) => Promise<GenerateExamplesResult>;
+}
 
 /**
  * A single Shadow-DOM-isolated popup element, created once per content
@@ -144,20 +153,21 @@ export class LookupPopup {
   private readonly container: HTMLDivElement;
   private readonly getButtonLabel: () => string;
   private readonly onAdd: AddCardHandler;
-  private readonly onExample: GenerateExamplesHandler;
+  private readonly examples: ExampleSources;
   private readonly getGroupChoice: () => GroupChoice | null;
   private pinned = false;
+  private placement: { x: number; y: number; anchor?: Box } | null = null;
 
   constructor(
     getButtonLabel: () => string,
     onAdd: AddCardHandler,
-    onExample: GenerateExamplesHandler,
+    examples: ExampleSources,
     getGroupChoice: () => GroupChoice | null = () => null,
     shadowMode: ShadowRootMode = popupShadowMode(import.meta.env.VITE_OPEN_SHADOW_ROOT),
   ) {
     this.getButtonLabel = getButtonLabel;
     this.onAdd = onAdd;
-    this.onExample = onExample;
+    this.examples = examples;
     this.getGroupChoice = getGroupChoice;
     this.host = document.createElement('div');
     const shadow = this.host.attachShadow({ mode: shadowMode });
@@ -200,11 +210,19 @@ export class LookupPopup {
       ...renderMatch(match, {
         getButtonLabel: this.getButtonLabel,
         onAdd: this.onAdd,
-        onExample: this.onExample,
+        examples: this.examples,
+        relayout: () => this.place(),
         groupChoice: this.getGroupChoice(),
         pin: () => this.pin(),
       }),
     );
+    this.placement = { x, y, anchor };
+    this.place();
+  }
+
+  private place(): void {
+    if (!this.placement) return;
+    const { x, y, anchor } = this.placement;
     // Render off-screen first to measure the popup's actual size (depends on
     // how much text this particular match has) before clamping x/y to the
     // viewport - otherwise a popup near the right or bottom edge would
@@ -239,6 +257,7 @@ export class LookupPopup {
 
   hide(): void {
     if (this.pinned) return;
+    this.placement = null;
     this.container.style.display = 'none';
   }
 
@@ -250,6 +269,7 @@ export class LookupPopup {
   unpin(): void {
     this.pinned = false;
     this.container.style.pointerEvents = 'none';
+    this.placement = null;
     this.container.style.display = 'none';
   }
 }
@@ -283,7 +303,7 @@ function renderMatch(match: LookupMatch, context: RenderContext): Node[] {
 function renderEntry(
   entry: DictionaryEntry,
   { matchedText, kanji }: LookupMatch,
-  { getButtonLabel, onAdd, onExample, groupChoice, pin }: RenderContext,
+  { getButtonLabel, onAdd, examples, relayout, groupChoice, pin }: RenderContext,
 ): HTMLDivElement {
   const entryEl = document.createElement('div');
   entryEl.className = 'entry';
@@ -312,7 +332,9 @@ function renderEntry(
 
   const examplesEl = document.createElement('div');
   examplesEl.className = 'examples';
-  entryEl.append(renderExampleButton(entry, onExample, examplesEl));
+  const exampleButton = renderExampleButton(entry, examples.generate, examplesEl);
+  entryEl.append(exampleButton);
+  showTatoebaExamples(entry, examples.tatoeba, examplesEl, exampleButton, relayout);
 
   const groupSelect = groupChoice && groupChoice.groups.length > 0 ? renderGroupSelect(groupChoice, pin) : null;
   if (groupSelect) entryEl.append(groupSelect);
@@ -396,7 +418,38 @@ function errorMessageFor(result: Exclude<GenerateExamplesResult, { ok: true }>):
 // spending real API credit for no new information.
 const RETRY_COOLDOWN_MS = 3000;
 
-function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamplesHandler, examplesEl: HTMLDivElement): HTMLButtonElement {
+/**
+ * Fills in Tatoeba's sentences right away; the Claude button stays hidden
+ * meanwhile and appears only for words Tatoeba has none for. A popup
+ * re-rendered for another word before the answer arrives just drops it.
+ */
+function showTatoebaExamples(
+  entry: DictionaryEntry,
+  tatoeba: ExampleSources['tatoeba'],
+  examplesEl: HTMLDivElement,
+  button: HTMLButtonElement,
+  relayout: () => void,
+): void {
+  button.hidden = true;
+  tatoeba(entry)
+    .catch((): ExampleSentence[] => [])
+    .then((sentences) => {
+      if (!examplesEl.isConnected) return;
+      if (sentences.length === 0) {
+        button.hidden = false;
+        return;
+      }
+      examplesEl.replaceChildren(...sentences.map(renderTatoebaLine), renderTatoebaCredit());
+      button.remove();
+      relayout();
+    });
+}
+
+function renderExampleButton(
+  entry: DictionaryEntry,
+  generate: ExampleSources['generate'],
+  examplesEl: HTMLDivElement,
+): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'example-btn';
@@ -417,12 +470,9 @@ function renderExampleButton(entry: DictionaryEntry, onExample: GenerateExamples
 
     button.disabled = true;
     button.textContent = '…';
-    onExample(entry)
+    generate(entry)
       .then((result) => {
-        if (result.ok && 'source' in result) {
-          examplesEl.replaceChildren(...result.sentences.map(renderTatoebaLine), renderTatoebaCredit());
-          button.remove();
-        } else if (result.ok) {
+        if (result.ok) {
           examplesEl.lang = 'ja';
           examplesEl.textContent = result.sentences.join(' / ');
           button.remove(); // no point asking Claude twice for the same entry

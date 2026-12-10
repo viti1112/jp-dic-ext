@@ -164,8 +164,7 @@ test('pinning a match, adding it to the mini-SRS queue, and reviewing it works e
   await page.keyboard.up('Shift');
   await expect(page.locator('.headword').first()).toHaveText('読む'); // pinning must not change which entry is showing
 
-  // "Example" shows Tatoeba's sentences, offline - no API key is set here.
-  await page.locator('.example-btn').first().click();
+  // Tatoeba's sentences show without a click, offline - no API key is set here.
   await expect(page.locator('.example-line mark').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.example-source').first()).toContainText('Tatoeba');
 
@@ -385,7 +384,9 @@ test('click-to-pin does not hijack a real link click', async ({ context, demoUrl
   // it, not just nudging: over the word itself, or on the way into the
   // popup, an unpinned popup deliberately stays open - see isInHoverZone.)
   await page.keyboard.up('Shift');
-  await page.mouse.move(target.x, target.y - 50, { steps: 2 });
+  // The far corner, not just above the word: with its example sentences the
+  // popup can be tall enough to be clamped over the word in a short window.
+  await page.mouse.move(5, 5, { steps: 2 });
   await expect(page.locator('.headword').first()).toBeHidden();
 });
 
