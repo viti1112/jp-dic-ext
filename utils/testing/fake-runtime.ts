@@ -59,7 +59,7 @@ export interface FakeStorageArea {
 export interface FakeStorage {
   sync: FakeStorageArea;
   local: FakeStorageArea;
-  onChanged: { addListener: (listener: ChangeListener) => void };
+  onChanged: { addListener: (listener: ChangeListener) => void; removeListener: (listener: ChangeListener) => void };
   listeners: ChangeListener[];
 }
 
@@ -81,5 +81,16 @@ export function createFakeStorage(): FakeStorage {
       },
     };
   };
-  return { sync: area('sync'), local: area('local'), onChanged: { addListener: (l) => void listeners.push(l) }, listeners };
+  return {
+    sync: area('sync'),
+    local: area('local'),
+    onChanged: {
+      addListener: (l) => void listeners.push(l),
+      removeListener: (l) => {
+        const index = listeners.indexOf(l);
+        if (index >= 0) listeners.splice(index, 1);
+      },
+    },
+    listeners,
+  };
 }

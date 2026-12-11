@@ -17,6 +17,8 @@ Everything runs locally by default: the dictionary lives in IndexedDB (no networ
 - **Word pages with grammar and forms** — click a word in My words (or the link a quiz card shows with its answer) for everything about it: each kanji with its on and kun readings (the one this word uses highlighted), what kind of word it is and its conjugation group in plain words ("Verb · Group 1 (godan)", transitive or not, "becomes a verb with する"), every meaning, a table of its forms written both ways (読みます / よみます, 読まない, 読んで, 読める, ...), and example sentences from Tatoeba (more from Claude on request).
 - **Text-to-speech** — hear the reading via the browser's built-in Web Speech API.
 - **Example sentences, offline** — the popup shows them right away, and each word page lists more: real sentences from the [Tatoeba](https://tatoeba.org/) project with English translations (about 32,500 sentences for 29,000 words, bundled - no account or API key). For words Tatoeba doesn't cover, the popup's "Example" button lets Claude write some instead if you've added your own Anthropic API key in the options page.
+- **JLPT courses** — ready-made N5 – N1 word lists (about 7,700 words, in study order) on the review page's **Courses** tab. Start a level and its words go into a "JLPT N5" (etc.) group and your review a batch at a time; a progress bar shows how many you've added and learned, and words you already saved simply join the course.
+- **KanjiFlow Pro (test mode)** — a **Pro** page with Free and Pro plans (monthly $4.99 or yearly $39.99), a test checkout and subscription management (switch billing, cancel, resume). Free includes the whole dictionary and the N5 course, 10 words per batch; Pro unlocks N4 – N1 and batches of up to 50. **No payment provider is connected yet**: the checkout takes no money and asks for no card - it only switches Pro on in this browser, so the paid features can be tried end to end.
 - **Backup and restore** — your words and groups live only in this browser and disappear with the extension, so the options page can save them to a JSON file and restore them (merging, never overwriting) in this or another browser.
 - **Toolbar popup + options page** — the popup shows AnkiConnect connectivity / due-card count and recently-added cards at a glance; the activation key, deck name, Anki/mini-SRS mode, and Claude API key live on a dedicated options page (gear icon in the popup).
 
@@ -141,8 +143,10 @@ This software uses the JMdict dictionary file. This file is the property of the 
 
 Kanji readings and meanings come from the [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) file, also the property of the Electronic Dictionary Research and Development Group and used under the same licence (Creative Commons Attribution-ShareAlike 4.0).
 
+JLPT word lists are Jonathan Waller's [JLPT Resources](http://www.tanos.co.uk/jlpt/) (CC BY), matched to JMdict entries by [stephenmk/yomitan-jlpt-vocab](https://github.com/stephenmk/yomitan-jlpt-vocab) (CC BY-SA 4.0); `public/jlpt/jlpt.json` is generated from it with `npm run fetch:jlpt && npm run build:jlpt`. Official JLPT vocabulary lists don't exist - these are the community lists most tools use.
+
 Example sentences come from the [Tatoeba](https://tatoeba.org/) project, licensed [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/), as linked to words in EDRDG's JMdict_e_examp file. Each sentence on a word page links back to its Tatoeba page.
 
 ## License
 
-**All rights reserved.** The source is public so it can be read and reviewed, but it is not open source: you may not use, copy, modify or distribute it, or publish it as an extension, without written permission - see [`LICENSE`](./LICENSE). The JMdict, KANJIDIC2 and Tatoeba data keep their own licences, as described above.
+**All rights reserved.** The source is public so it can be read and reviewed, but it is not open source: you may not use, copy, modify or distribute it, or publish it as an extension, without written permission - see [`LICENSE`](./LICENSE). The JMdict, KANJIDIC2, JLPT list and Tatoeba data keep their own licences, as described above.

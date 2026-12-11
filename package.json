@@ -1,6 +1,6 @@
 {
   "name": "jp-dic-ext",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "Contextual Japanese dictionary browser extension",
@@ -20,6 +20,8 @@
     "build:kanjidic": "node scripts/kanjidic/parse-kanjidic.ts",
     "fetch:examples": "node scripts/examples/fetch-examples.mjs",
     "build:examples": "node scripts/examples/parse-examples.ts",
+    "fetch:jlpt": "node scripts/jlpt/fetch-jlpt.mjs",
+    "build:jlpt": "node scripts/jlpt/parse-jlpt.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "demo:record": "node demo/record.mjs",

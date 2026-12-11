@@ -578,3 +578,24 @@ test('words and groups can be backed up to a file and restored from it', async (
   await expect(review.locator('.group-row .word-headword')).toHaveText('Verbs');
   await expect(review.locator('.group-count')).toHaveText('1 word');
 });
+
+test('a JLPT course fills the review, and the test Pro checkout unlocks the other levels', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/review.html#courses`);
+  const n5 = page.locator('.course-card[data-level="n5"]');
+  await expect(page.locator('.course-card[data-level="n4"]')).toHaveClass(/is-locked/);
+  await n5.locator('[data-action="add"]').click();
+  await expect(n5.locator('.course-status')).toHaveText('10 words added — they’re waiting in Review.', { timeout: 15_000 });
+  await expect(page.locator('#words-count')).toHaveText('10');
+
+  await page.click('#plan-pill');
+  await page.click('[data-action="checkout"]');
+  await expect(page.locator('.checkout')).toBeVisible();
+  await page.click('[data-action="confirm"]');
+  await expect(page.locator('.welcome-banner')).toBeVisible();
+  await expect(page.locator('#plan-pill')).toHaveText('Pro');
+
+  await page.click('.welcome-banner a');
+  await expect(page.locator('.course-card[data-level="n4"]')).not.toHaveClass(/is-locked/);
+  await expect(page.locator('.course-card[data-level="n1"] [data-batch]')).toBeVisible();
+});

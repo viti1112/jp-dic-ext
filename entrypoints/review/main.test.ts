@@ -9,8 +9,8 @@ import { createCard } from '@/utils/srs/scheduler.ts';
 import type { FakeRuntime } from '@/utils/testing/fake-runtime.ts';
 
 vi.mock('wxt/browser', async () => {
-  const { createFakeRuntime } = await import('@/utils/testing/fake-runtime.ts');
-  return { browser: { runtime: createFakeRuntime() } };
+  const { createFakeRuntime, createFakeStorage } = await import('@/utils/testing/fake-runtime.ts');
+  return { browser: { runtime: createFakeRuntime(), storage: createFakeStorage() } };
 });
 
 const runtime = browser.runtime as unknown as FakeRuntime;
@@ -55,9 +55,18 @@ describe('review page', () => {
     expect(activeTab()).toBe('groups'); // a single group lives under Groups
     await vi.waitFor(() => expect(document.body.textContent).toContain('This group doesn’t exist any more.'));
 
+    location.hash = '#pro';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(document.querySelector('.page')!.classList.contains('is-wide')).toBe(true);
+    await vi.waitFor(() => expect(document.querySelector('.plan-pro')).not.toBeNull());
+    expect(document.querySelector('#plan-pill')!.textContent).toBe('Go Pro');
+    document.querySelector<HTMLButtonElement>('[data-action="confirm"]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('#plan-pill')!.textContent).toBe('Pro'));
+
     location.hash = '#practice';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(activeTab()).toBe('practice');
+    expect(document.querySelector('.page')!.classList.contains('is-wide')).toBe(false);
     expect(document.querySelectorAll('.tabs a[aria-current]')).toHaveLength(1);
   });
 });

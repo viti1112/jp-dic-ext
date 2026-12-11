@@ -7,6 +7,8 @@ describe('parseRoute', () => {
     expect(parseRoute('#')).toEqual({ name: 'due' });
     expect(parseRoute('#words')).toEqual({ name: 'words' });
     expect(parseRoute('#groups')).toEqual({ name: 'groups' });
+    expect(parseRoute('#courses')).toEqual({ name: 'courses' });
+    expect(parseRoute('#pro')).toEqual({ name: 'pro' });
     expect(parseRoute('#group/3')).toEqual({ name: 'group', groupId: 3 });
     expect(parseRoute('#word/12')).toEqual({ name: 'word', cardId: 12 });
     expect(parseRoute('#practice')).toEqual({ name: 'practice', groupId: null });
@@ -14,7 +16,7 @@ describe('parseRoute', () => {
   });
 
   it('falls back to the review for anything malformed', () => {
-    for (const hash of ['#group', '#group/0', '#group/-1', '#group/1.5', '#group/abc', '#practice/x', '#words/2', '#word', '#word/x', '#nope']) {
+    for (const hash of ['#group', '#group/0', '#group/-1', '#group/1.5', '#group/abc', '#practice/x', '#words/2', '#pro/1', '#word', '#word/x', '#nope']) {
       expect(parseRoute(hash)).toEqual({ name: 'due' });
     }
   });
