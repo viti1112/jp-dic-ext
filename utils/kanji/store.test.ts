@@ -42,8 +42,13 @@ describe('kanjiForEntries', () => {
     expect(kanjiForText('今日は読書', dictionary).map((k) => k.literal)).toEqual(['読', '書']);
   });
 
-  it('caps the number of kanji', () => {
+  it('caps the number of kanji per entry', () => {
     const result = kanjiForEntries([entry(['学校生徒読書室'])], dictionary);
     expect(result).toHaveLength(MAX_KANJI_PER_MATCH);
+  });
+
+  it('still gives a later homograph entry its kanji when the first ones used up a whole cap', () => {
+    const result = kanjiForEntries([entry(['学校生徒読書']), entry(['室'])], dictionary);
+    expect(result.map((k) => k.literal)).toContain('室');
   });
 });

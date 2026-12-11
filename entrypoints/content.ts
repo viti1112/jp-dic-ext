@@ -145,6 +145,14 @@ export default defineContentScript({
       latestRequestId++; // invalidate any lookup still in flight so it can't reopen the popup once it resolves
     }
 
+    // Closing a pinned popup resets everything hide() does - not just
+    // currentMatch - so hovering the very same character again looks it up
+    // afresh instead of being skipped as the request just made.
+    function closePinned() {
+      popup.unpin();
+      hide();
+    }
+
     function lookUpAt(point: { clientX: number; clientY: number }) {
       // Re-checked here, not just in the mousemove listener: a trailing
       // throttled call runs up to THROTTLE_MS later, by which time a click
@@ -243,8 +251,7 @@ export default defineContentScript({
         // word) still gets its own normal click behavior: this only ever
         // suppresses accidentally re-pinning on the very same click.
         if (!popup.containsEventTarget(event.target)) {
-          popup.unpin();
-          currentMatch = null;
+          closePinned();
         }
         return;
       }
@@ -259,8 +266,7 @@ export default defineContentScript({
     document.addEventListener('keydown', (event) => {
       if (!isTrustedEvent(event)) return;
       if (event.key === 'Escape' && popup.isPinned()) {
-        popup.unpin();
-        currentMatch = null;
+        closePinned();
       }
     });
   },

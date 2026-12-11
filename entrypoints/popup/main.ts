@@ -14,7 +14,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <span class="brand-name">KanjiFlow</span>
         <span class="brand-sub">Contextual Japanese Inspector</span>
       </div>
-      <button type="button" class="icon-btn" id="open-options" title="Settings">⚙</button>
+      <button type="button" class="icon-btn" id="open-options" title="Settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
     </header>
 
     <p class="loading-note" id="dict-loading" hidden>Loading the dictionary… This only happens once.</p>
