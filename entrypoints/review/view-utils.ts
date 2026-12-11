@@ -1,10 +1,11 @@
 import type { SrsCard } from '@/utils/srs/types.ts';
 import { speakJapanese } from '@/utils/tts.ts';
 
+const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/** Safe both as element text and inside a quoted attribute (value="...", title="..."). */
 export function escapeHtml(text: string): string {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]!);
 }
 
 export function contentRoot(): HTMLDivElement {

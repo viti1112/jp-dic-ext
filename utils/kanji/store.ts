@@ -34,9 +34,17 @@ export async function loadKanjiDictionary(url: string, fetchFn: typeof fetch = f
   return dictionary;
 }
 
-/** The kanji of the entries' headwords (as the popup shows them), first-seen order, with the data we have for them. */
+/**
+ * The kanji of the entries' headwords (as the popup shows them), first-seen
+ * order, with the data we have for them. Capped per entry, not overall, so a
+ * homograph's later entries still get their kanji.
+ */
 export function kanjiForEntries(entries: readonly DictionaryEntry[], dictionary: KanjiDictionary): KanjiInfo[] {
-  return kanjiForText(entries.map((entry) => entry.kanji[0] ?? '').join(''), dictionary);
+  const byLiteral = new Map<string, KanjiInfo>();
+  for (const entry of entries) {
+    for (const info of kanjiForText(entry.kanji[0] ?? '', dictionary)) byLiteral.set(info.literal, info);
+  }
+  return [...byLiteral.values()];
 }
 
 /** The kanji in `text` we have data for, first-seen order. */

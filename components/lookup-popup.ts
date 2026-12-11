@@ -92,7 +92,7 @@ const POPUP_STYLES = `
   .example-line + .example-line { margin-top: 6px; }
   .example-line mark { color: inherit; background: rgba(154, 209, 255, 0.22); border-radius: 2px; padding: 0 1px; }
   .example-en { color: #a8a8a8; font-size: 12px; }
-  .example-source { margin-top: 4px; color: #7a7a7a; font-size: 10px; }
+  .example-source { margin-top: 4px; color: #9a9a9a; font-size: 10px; } /* 6:1 on the popup's #1e1e1e */
 ${KANJI_STYLES}`;
 
 /**
@@ -496,6 +496,7 @@ function renderGroupSelect(choice: GroupChoice, pin: () => void): HTMLSelectElem
   const select = document.createElement('select');
   select.className = 'group-select';
   select.title = 'Add to group';
+  select.setAttribute('aria-label', 'Add to group');
   const none = document.createElement('option');
   none.value = '';
   none.textContent = 'No group';

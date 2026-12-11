@@ -410,6 +410,13 @@ test('clicking anywhere outside the pinned popup closes it, the same as Escape',
   const elsewhere = page.locator('#elsewhere');
   await elsewhere.click();
   await expect(page.locator('.headword').first()).toBeHidden();
+
+  // Hovering the very same character again shows it again - closing must
+  // not leave that lookup remembered as "already done".
+  await page.keyboard.down('Shift');
+  await page.mouse.move(target.x, target.y, { steps: 5 });
+  await expect(page.locator('.headword').first()).toBeVisible({ timeout: 5_000 });
+  await page.keyboard.up('Shift');
 });
 
 test('Alt+hover activates the lookup when activationMode is set to "alt", and Shift no longer does', async ({

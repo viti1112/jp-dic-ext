@@ -1,13 +1,17 @@
 import type { DeinflectRule, PosTag } from './types.ts';
 
 /**
- * Known gaps, deliberately out of scope for this rule table (each affects a
- * small, closed set of words rather than a whole conjugation class):
- * - v1-s (くれる-class): imperative is くれ, not くれろ — regular v1 rules
- *   still cover all its other forms correctly.
- * - adj-ix (いい/よい-class): いい inflects on the よい stem (良くない, not
- *   いくない) — only いい and compounds like かっこいい are affected.
- * - v5aru, v5uru: archaic/honorific classes, rare enough in modern text to skip.
+ * Small classes have their own tags in JMdict, and an entry only matches a
+ * rule with its exact tag, so each gets rules of its own here:
+ * - v1-s (くれる-class): ichidan, but the command is くれ, not くれろ.
+ * - adj-ix (いい-class): いい inflects on the よい stem (よくない, not
+ *   いくない), so かっこよかった finds かっこいい.
+ * - v5aru (下さる-class): the ます stem and the command end in い
+ *   (くださいます, ください).
+ * - v5u-s (問う-class): て/た forms keep the う (問うて, 問うた); the
+ *   colloquial 問って is still recognised.
+ * Known gaps, deliberately out of scope for this rule table:
+ * - v5uru: archaic, rare enough in modern text to skip.
  * - Copula (だ/です) and na-adjective conjugation: not attempted here — this
  *   table targets verbs and i-adjectives per the project plan.
  */
@@ -27,16 +31,18 @@ interface GodanClass {
   te: string;
   /** Onbin ta-form ending, e.g. "いた" for the ku-class. */
   ta: string;
+  /** The command ending, when it isn't the e-row (ください). */
+  imperative?: string;
 }
 
-// v5r-i (e.g. 下さる) reuses the v5r rows; its own irregularities (imperative
-// くれ-style for some members) are a known gap, same as v1-s above.
+// v5r-i (ある) reuses the v5r rows; its negative (ない) is a different word,
+// which utils/grammar/conjugate.ts handles.
 // v5k-s (iku/yuku) reuses the v5k rows except te/ta, which are irregular
 // (って/った, not いて/いた) — folded in here instead of a separate hand-written
 // rule list so it can't silently drift from what godanRules() generates.
 const GODAN_CLASSES: GodanClass[] = [
   { tag: 'v5u', final: 'う', aRow: 'わ', iRow: 'い', eRow: 'え', oRow: 'お', te: 'って', ta: 'った' },
-  { tag: 'v5u-s', final: 'う', aRow: 'わ', iRow: 'い', eRow: 'え', oRow: 'お', te: 'って', ta: 'った' },
+  { tag: 'v5u-s', final: 'う', aRow: 'わ', iRow: 'い', eRow: 'え', oRow: 'お', te: 'うて', ta: 'うた' },
   { tag: 'v5k', final: 'く', aRow: 'か', iRow: 'き', eRow: 'け', oRow: 'こ', te: 'いて', ta: 'いた' },
   { tag: 'v5k-s', final: 'く', aRow: 'か', iRow: 'き', eRow: 'け', oRow: 'こ', te: 'って', ta: 'った' },
   { tag: 'v5g', final: 'ぐ', aRow: 'が', iRow: 'ぎ', eRow: 'げ', oRow: 'ご', te: 'いで', ta: 'いだ' },
@@ -47,6 +53,14 @@ const GODAN_CLASSES: GodanClass[] = [
   { tag: 'v5m', final: 'む', aRow: 'ま', iRow: 'み', eRow: 'め', oRow: 'も', te: 'んで', ta: 'んだ' },
   { tag: 'v5r', final: 'る', aRow: 'ら', iRow: 'り', eRow: 'れ', oRow: 'ろ', te: 'って', ta: 'った' },
   { tag: 'v5r-i', final: 'る', aRow: 'ら', iRow: 'り', eRow: 'れ', oRow: 'ろ', te: 'って', ta: 'った' },
+  { tag: 'v5aru', final: 'る', aRow: 'ら', iRow: 'い', eRow: 'れ', oRow: 'ろ', te: 'って', ta: 'った', imperative: 'い' },
+];
+
+// Listed after the class rules, so the table of forms (which takes the first
+// rule that fits) shows the standard 問うて while lookups still accept 問って.
+const V5U_S_COLLOQUIAL_RULES: DeinflectRule[] = [
+  rule('te-form', 'って', 'う', 'v5u-s'),
+  rule('past', 'った', 'う', 'v5u-s'),
 ];
 
 function godanRules(c: GodanClass): DeinflectRule[] {
@@ -67,7 +81,7 @@ function godanRules(c: GodanClass): DeinflectRule[] {
     rule('causative-negative', c.aRow + 'せない', c.final, c.tag),
     rule('volitional', c.oRow + 'う', c.final, c.tag),
     rule('conditional', c.eRow + 'ば', c.final, c.tag),
-    rule('imperative', c.eRow, c.final, c.tag),
+    rule('imperative', c.imperative ?? c.eRow, c.final, c.tag),
   ];
 }
 
@@ -101,6 +115,11 @@ function ichidanShapedRules(tag: PosTag, final: string, imperative: string): Dei
 }
 
 const ICHIDAN_RULES: DeinflectRule[] = ichidanShapedRules('v1', 'る', 'ろ');
+// くれる's command drops the る (くれ) rather than swapping it for ろ.
+const KURERU_RULES: DeinflectRule[] = [
+  ...ICHIDAN_SHAPED_FORMS.map((f) => rule(f.name, f.suffix, 'る', 'v1-s')),
+  rule('imperative', 'れ', 'れる', 'v1-s'),
+];
 
 function suruRules(tag: PosTag): DeinflectRule[] {
   return [
@@ -151,22 +170,34 @@ const KURU_RULES: DeinflectRule[] = [
   rule('imperative', 'こい', 'くる', 'vk'),
 ];
 
-const ADJ_I_RULES: DeinflectRule[] = [
-  rule('negative', 'くない', 'い', 'adj-i'),
-  rule('negative-past', 'くなかった', 'い', 'adj-i'),
-  rule('past', 'かった', 'い', 'adj-i'),
-  rule('te-form', 'くて', 'い', 'adj-i'),
-  rule('conditional', 'ければ', 'い', 'adj-i'),
-  rule('adverbial', 'く', 'い', 'adj-i'),
-  rule('noun-form', 'さ', 'い', 'adj-i'),
+const ADJ_I_FORMS: { name: string; suffix: string }[] = [
+  { name: 'negative', suffix: 'くない' },
+  { name: 'negative-past', suffix: 'くなかった' },
+  { name: 'past', suffix: 'かった' },
+  { name: 'te-form', suffix: 'くて' },
+  { name: 'conditional', suffix: 'ければ' },
+  { name: 'adverbial', suffix: 'く' },
+  { name: 'noun-form', suffix: 'さ' },
+];
+
+const ADJ_I_RULES: DeinflectRule[] = ADJ_I_FORMS.map((f) => rule(f.name, f.suffix, 'い', 'adj-i'));
+
+// いい inflects on よい: よくない -> いい. A spelling ending in 良い (格好良い)
+// takes the ordinary rules - the table of forms picks the longest ending that fits.
+const ADJ_IX_RULES: DeinflectRule[] = [
+  ...ADJ_I_FORMS.map((f) => rule(f.name, 'よ' + f.suffix, 'いい', 'adj-ix')),
+  ...ADJ_I_FORMS.map((f) => rule(f.name, f.suffix, 'い', 'adj-ix')),
 ];
 
 export const DEINFLECT_RULES: DeinflectRule[] = [
   ...GODAN_CLASSES.flatMap(godanRules),
+  ...V5U_S_COLLOQUIAL_RULES,
   ...ICHIDAN_RULES,
+  ...KURERU_RULES,
   ...suruRules('vs'),
   ...suruRules('vs-i'),
   ...suruRules('vs-s'),
   ...KURU_RULES,
   ...ADJ_I_RULES,
+  ...ADJ_IX_RULES,
 ];

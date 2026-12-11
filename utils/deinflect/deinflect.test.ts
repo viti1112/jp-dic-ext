@@ -29,6 +29,17 @@ describe('deinflect', () => {
       expect(candidate?.reasons).toContain(reason);
     });
 
+    it('small classes with their own JMdict tags are found: くれる, いい, 下さる, 問う', () => {
+      expect(candidateFor('くれた', 'くれる', 'v1-s')?.reasons).toContain('past');
+      expect(candidateFor('くれ', 'くれる', 'v1-s')?.reasons).toContain('imperative');
+      expect(candidateFor('かっこよかった', 'かっこいい', 'adj-ix')?.reasons).toContain('past');
+      expect(candidateFor('よくない', 'いい', 'adj-ix')?.reasons).toContain('negative');
+      expect(candidateFor('くださいます', 'くださる', 'v5aru')?.reasons).toContain('polite');
+      expect(candidateFor('ください', 'くださる', 'v5aru')?.reasons).toContain('imperative');
+      expect(candidateFor('問うて', '問う', 'v5u-s')?.reasons).toContain('te-form');
+      expect(candidateFor('問った', '問う', 'v5u-s')?.reasons).toContain('past'); // colloquial, still recognised
+    });
+
     it('iku/yuku (v5k-s) uses the irregular って/った te/ta form, not いて/いた', () => {
       expect(candidateFor('行って', '行く', 'v5k-s')?.reasons).toContain('te-form');
       expect(candidateFor('行いて', '行く', 'v5k-s')).toBeUndefined();

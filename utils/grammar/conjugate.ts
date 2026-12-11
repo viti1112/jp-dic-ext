@@ -43,10 +43,9 @@ const FORMS: [rule: string, label: string][] = [
   ['noun-form', 'Noun (〜さ)'],
 ];
 
-/** Tags the rule table doesn't have, conjugated as a close class instead - minus the forms where they differ. */
-const ALIASES: Record<string, { tag: string; skip: string[] }> = {
-  'v1-s': { tag: 'v1', skip: ['imperative'] }, // くれる: the command is くれ
-  'adj-ix': { tag: 'adj-i', skip: [] }, // いい conjugates as よい - see stemFor
+/** Forms a class has no real word for: ある has no potential, passive or causative of its own (あれる, あられる, あらせる). */
+const SKIPPED_FORMS: Record<string, string[]> = {
+  'v5r-i': ['potential', 'passive', 'causative'],
 };
 
 const NA_ADJECTIVE_FORMS: [label: string, suffix: string][] = [
@@ -72,11 +71,6 @@ function applyForm(text: string, tag: string, ruleName: string): string | null {
   return best && text.slice(0, text.length - best.kanaOut.length) + best.kanaIn;
 }
 
-/** いい (and 良い written いい) inflects on the よい stem: いい -> よくない. */
-function stemFor(text: string, tag: string): string {
-  return tag === 'adj-ix' && text.endsWith('いい') ? `${text.slice(0, -2)}よい` : text;
-}
-
 function irregularForm(tag: string, ruleName: string, written: string, reading: string): WordForm | null {
   // ある's negative is a different word: ない, not あらない.
   if (tag !== 'v5r-i' || !reading.endsWith('ある')) return null;
@@ -86,9 +80,23 @@ function irregularForm(tag: string, ruleName: string, written: string, reading: 
   return null;
 }
 
+function conjugates(text: string, tag: string): boolean {
+  return FORMS.some(([ruleName]) => applyForm(text, tag, ruleName) !== null);
+}
+
+/**
+ * The first kanji spelling the rules can conjugate, else the kana. する's
+ * only kanji spelling is 為る, whose ending isn't する; a する-noun (勉強)
+ * gets its する added later, so any spelling of it will do.
+ */
+function writtenSpelling(kanji: readonly string[], reading: string, tag: string): string {
+  if (tag === 'vs' || tag === 'adj-na') return kanji[0] ?? reading;
+  return kanji.find((spelling) => conjugates(spelling, tag)) ?? reading;
+}
+
 function conjugatableTag(entry: DictionaryEntry): string | null {
   for (const tag of entry.senses.flatMap((sense) => sense.pos)) {
-    if (RULE_TAGS.has(tag) || ALIASES[tag] || tag === 'adj-na') return tag;
+    if (RULE_TAGS.has(tag) || tag === 'adj-na') return tag;
   }
   return null;
 }
@@ -102,7 +110,7 @@ export function conjugate(entry: DictionaryEntry): Conjugation | null {
   const tag = conjugatableTag(entry);
   const reading = entry.readings[0];
   if (!tag || !reading) return null;
-  let written = entry.kanji[0] ?? reading;
+  let written = writtenSpelling(entry.kanji, reading, tag);
   let kana = reading;
 
   if (tag === 'adj-na') {
@@ -116,13 +124,13 @@ export function conjugate(entry: DictionaryEntry): Conjugation | null {
     kana += 'する';
   }
 
-  const { tag: ruleTag, skip } = ALIASES[tag] ?? { tag, skip: [] };
+  const skip = SKIPPED_FORMS[tag] ?? [];
   const forms: WordForm[] = [];
   for (const [ruleName, label] of FORMS) {
     if (skip.includes(ruleName)) continue;
     const irregular = irregularForm(tag, ruleName, written, kana);
-    const formWritten = irregular?.written ?? applyForm(stemFor(written, tag), ruleTag, ruleName);
-    const formReading = irregular?.reading ?? applyForm(stemFor(kana, tag), ruleTag, ruleName);
+    const formWritten = irregular?.written ?? applyForm(written, tag, ruleName);
+    const formReading = irregular?.reading ?? applyForm(kana, tag, ruleName);
     if (formWritten && formReading) forms.push({ label, written: formWritten, reading: formReading });
   }
   return forms.length > 0 ? { base: { label: 'Dictionary form', written, reading: kana }, forms } : null;
